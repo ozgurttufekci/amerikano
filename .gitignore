@@ -1,0 +1,46 @@
+# Client dependencies
+client/node_modules/
+server/node_modules/
+client/.pnp
+client/.pnp.js
+
+# Client testing
+client/coverage
+
+# Client production
+client/build
+client/dist
+
+# Client misc
+client/.DS_Store
+client/.env
+client/.env.local
+client/.env.development.local
+client/.env.test.local
+client/.env.production.local
+
+# Client logs
+client/npm-debug.log*
+client/yarn-debug.log*
+client/yarn-error.log*
+
+# Server dependencies
+server/node_modules/
+
+# Server misc
+server/.env
+server/.env.local
+server/.env.development.local
+server/.env.test.local
+server/.env.production.local
+
+# Server logs
+server/npm-debug.log*
+server/yarn-debug.log*
+server/yarn-error.log*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

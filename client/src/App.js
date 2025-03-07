@@ -9,7 +9,7 @@ function App() {
         <Router>
             <Routes>
                 <Route path="/" element={<MainMenu />} />
-                <Route path="/lobby/:sessionId/:playerName" element={<LobbyPage />} />
+                <Route path="/lobby/:sessionId" element={<LobbyPage />} />
                 <Route path="/game/:sessionId" element={<GamePage />} />
             </Routes>
         </Router>

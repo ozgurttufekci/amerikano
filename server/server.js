@@ -1,101 +1,72 @@
 const WebSocket = require("ws");
 const express = require("express");
 const cors = require("cors");
+const GameState = require('./game/GameState');
 
 const app = express();
 app.use(cors());
 const server = require("http").createServer(app);
 const wss = new WebSocket.Server({ server });
 
-let games = {}; // Stores active games
+// Store active games
+const games = new Map();
+const playerSessions = new Map();
+
+function log(message, data) {
+    console.log(message, JSON.stringify(data, null, 2));
+}
 
 wss.on("connection", (ws) => {
-    console.log("New WebSocket connection established");
+    log("New WebSocket connection established");
 
     ws.on("message", (message) => {
-        const data = JSON.parse(message);
-        console.log("Server received message:", data);  // Log all incoming messages
+        try {
+            const data = JSON.parse(message);
+            log("Server received message:", data);
 
-        const { type, sessionId, playerName } = data;
+            const { type, sessionId, playerName } = data;
 
-        // Store the session ID and player name on the websocket connection
-        ws.sessionId = sessionId;
-        ws.playerName = playerName;
+            // Store the session ID and player name on the websocket connection
+            ws.sessionId = sessionId;
+            ws.playerName = playerName;
 
-        if (type === "create-game") {
-            const newSessionId = Math.random().toString(36).substr(2, 6);
-            games[newSessionId] = { players: [playerName], host: playerName, started: false };
-            ws.send(JSON.stringify({ type: "game-created", sessionId: newSessionId, hostName: playerName }));
-        } else if (type === "join-game") {
-            if (games[sessionId]) {
-                if (!games[sessionId].players.includes(playerName)) {
-                    games[sessionId].players.push(playerName);
-                }
-                sendPlayerListToAll(sessionId);
-            } else {
-                ws.send(JSON.stringify({ type: "error", message: "Game not found" }));
+            switch (type) {
+                case 'create-game':
+                    handleCreateGame(ws, data);
+                    break;
+                case 'join-game':
+                    handleJoinGame(ws, data);
+                    break;
+                case 'fetch-players':
+                    handleFetchPlayers(ws, data);
+                    break;
+                case 'start-game':
+                    handleStartGame(ws, data);
+                    break;
+                case 'fetch-game-state':
+                    handleFetchGameState(ws, data);
+                    break;
+                case 'draw-card':
+                    handleDrawCard(ws, data);
+                    break;
+                case 'play-card':
+                    handlePlayCard(ws, data);
+                    break;
+                case 'discard-card':
+                    handleDiscardCard(ws, data);
+                    break;
+                case 'open-hand':
+                    handleOpenHand(ws, data);
+                    break;
+                default:
+                    log("Unhandled message type:", type);
             }
-        } else if (type === "fetch-players") {
-            if (games[sessionId]) {
-                ws.send(JSON.stringify({
-                    type: "game-joined",
-                    sessionId,
-                    players: games[sessionId].players,
-                    hostName: games[sessionId].host  // Send correct host
-                }));
-            }
-        } else if (type === "start-game") {
-            if (games[sessionId]) {
-                // Initialize game state
-                games[sessionId].started = true;
-                games[sessionId].deck = createDeck();
-                games[sessionId].discardPile = [];
-                games[sessionId].playerHands = {};
-                games[sessionId].currentPlayerIndex = 0;
-
-                // Deal cards to each player
-                games[sessionId].players.forEach(player => {
-                    games[sessionId].playerHands[player] = dealCards(games[sessionId].deck, 7);
-                });
-
-                // Send initial game state to all players
-                games[sessionId].players.forEach(player => {
-                    const gameState = {
-                        type: "game-started",
-                        hand: games[sessionId].playerHands[player],
-                        discardPile: games[sessionId].discardPile,
-                        currentPlayer: games[sessionId].players[games[sessionId].currentPlayerIndex]
-                    };
-                    
-                    wss.clients.forEach(client => {
-                        if (client.readyState === WebSocket.OPEN && 
-                            client.sessionId === sessionId && 
-                            client.playerName === player) {
-                            client.send(JSON.stringify(gameState));
-                        }
-                    });
-                });
-            }
-        } else if (type === "fetch-game-state") {
-            console.log("Fetching game state for session:", sessionId);
-            console.log("Current games:", games);  // Log all games
-            
-            if (games[sessionId] && games[sessionId].started) {
-                console.log("Game found and started");
-                console.log("Player hands:", games[sessionId].playerHands);
-                
-                const gameState = {
-                    type: "game-started",
-                    hand: games[sessionId].playerHands[playerName] || [],
-                    discardPile: games[sessionId].discardPile,
-                    currentPlayer: games[sessionId].players[games[sessionId].currentPlayerIndex]
-                };
-                console.log("Sending game state:", gameState);
-                ws.send(JSON.stringify(gameState));
-            } else {
-                console.log("Game not found or not started. SessionId:", sessionId);
-                console.log("Games object:", games);
-            }
+        } catch (error) {
+            console.error("Error processing message:", error);
+            ws.send(JSON.stringify({
+                type: 'error',
+                message: 'Internal server error'
+            }));
         }
     });
 
@@ -104,17 +75,18 @@ wss.on("connection", (ws) => {
     });
 
     ws.on("close", () => {
-        console.log("Client disconnected");
+        log("Client disconnected");
+        handlePlayerDisconnect(ws);
     });
 
     function sendPlayerListToAll(sessionId) {
-        if (!games[sessionId]) return;
+        if (!games.get(sessionId)) return;
 
         const message = JSON.stringify({
             type: "game-joined",
             sessionId,
-            players: games[sessionId].players,
-            hostName: games[sessionId].host
+            players: games.get(sessionId).game.players,
+            hostName: games.get(sessionId).host
         });
 
         wss.clients.forEach((client) => {
@@ -153,6 +125,270 @@ wss.on("connection", (ws) => {
         return deck.splice(0, count);
     }
 });
+
+function handleCreateGame(ws, data) {
+    log("Creating new game for player:", data);
+    
+    const sessionId = Math.random().toString(36).substring(2, 9);
+    const gameState = new GameState(sessionId, [data.playerName]);
+
+    // Store game state
+    games.set(sessionId, {
+        state: gameState,
+        connections: new Map([[data.playerName, ws]])
+    });
+
+    // Store player session
+    playerSessions.set(ws, {
+        sessionId,
+        playerName: data.playerName
+    });
+
+    // Send success response
+    const response = {
+        type: 'game-created',
+        success: true,
+        sessionId,
+        hostName: data.playerName,
+        players: [data.playerName]
+    };
+
+    log("Sending game created response:", response);
+    ws.send(JSON.stringify(response));
+
+    // Send initial lobby state
+    broadcastLobbyState(sessionId);
+}
+
+function handleJoinGame(ws, data) {
+    log("Handling join game request:", data);
+    
+    const game = games.get(data.sessionId);
+    if (!game || game.state.players.length >= 4 || game.state.started) {
+        ws.send(JSON.stringify({
+            type: 'join-game',
+            success: false,
+            message: 'Game not found or full'
+        }));
+        return;
+    }
+
+    // Add player to game
+    game.state.players.push(data.playerName);
+    game.connections.set(data.playerName, ws);
+    
+    // Store player session
+    playerSessions.set(ws, {
+        sessionId: data.sessionId,
+        playerName: data.playerName
+    });
+
+    // Send success response
+    ws.send(JSON.stringify({
+        type: 'join-game',
+        success: true,
+        sessionId: data.sessionId
+    }));
+
+    // Update all players with new lobby state
+    broadcastLobbyState(data.sessionId);
+}
+
+function handleFetchPlayers(ws, data) {
+    log("Handling fetch players request:", data);
+    
+    const game = games.get(data.sessionId);
+    if (!game) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Game not found'
+        }));
+        return;
+    }
+
+    // Send lobby state to requesting client
+    ws.send(JSON.stringify({
+        type: 'lobby-state',
+        sessionId: data.sessionId,
+        hostName: game.state.players[0],
+        players: game.state.players
+    }));
+}
+
+function handleStartGame(ws, data) {
+    const game = games.get(data.sessionId);
+    if (!game || game.state.players.length < 2) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Cannot start game'
+        }));
+        return;
+    }
+
+    game.state.initializeGame();
+
+    // Send game started message to all players
+    game.connections.forEach((playerWs) => {
+        playerWs.send(JSON.stringify({ type: 'game-started' }));
+    });
+
+    // Broadcast initial game state
+    broadcastGameState(data.sessionId);
+}
+
+function handleFetchGameState(ws, data) {
+    const game = games.get(data.sessionId);
+    if (!game) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Game not found'
+        }));
+        return;
+    }
+
+    const gameState = game.state.getGameState(data.playerName);
+    ws.send(JSON.stringify(gameState));
+}
+
+function handleDrawCard(ws, data) {
+    const game = games.get(data.sessionId);
+    if (!game) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Game not found'
+        }));
+        return;
+    }
+
+    const success = game.state.drawCard(data.playerName, data.fromDiscard);
+    if (success) {
+        broadcastGameState(data.sessionId);
+    } else {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Invalid draw action'
+        }));
+    }
+}
+
+function handlePlayCard(ws, data) {
+    console.log('Handling play card:', data);
+    
+    const game = games.get(data.sessionId);
+    if (!game) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Game not found'
+        }));
+        return;
+    }
+
+    const result = game.state.playCard(data.playerName, data.cardIndex);
+    console.log('Play card result:', result);
+
+    if (result.success) {
+        // Broadcast updated game state to all players
+        game.connections.forEach((playerWs, playerName) => {
+            const gameState = game.state.getGameState(playerName);
+            if (result.message === "Round complete") {
+                gameState.type = 'round-complete';
+            }
+            playerWs.send(JSON.stringify(gameState));
+        });
+    } else {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: result.message
+        }));
+    }
+}
+
+function handleDiscardCard(ws, data) {
+    const game = games.get(data.sessionId);
+    if (!game) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Game not found'
+        }));
+        return;
+    }
+
+    const success = game.state.discardCard(data.playerName, data.cardIndex);
+    if (success) {
+        broadcastGameState(data.sessionId);
+    } else {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Invalid discard action'
+        }));
+    }
+}
+
+function handleOpenHand(ws, data) {
+    const gameSession = games.get(data.sessionId);
+    if (!gameSession) return;
+
+    if (gameSession.state.gameState.validateOpenHand(data.playerName, data.selectedCards)) {
+        broadcastGameState(data.sessionId);
+    }
+}
+
+function handlePlayerDisconnect(ws) {
+    const playerSession = playerSessions.get(ws);
+    if (!playerSession) return;
+
+    const gameSession = games.get(playerSession.sessionId);
+    if (gameSession) {
+        gameSession.connections.delete(playerSession.playerName);
+        gameSession.state.players = gameSession.state.players.filter(p => p !== playerSession.playerName);
+        
+        if (gameSession.state.players.length === 0) {
+            games.delete(playerSession.sessionId);
+        } else {
+            // Update host if current host left
+            if (playerSession.playerName === gameSession.state.players[0]) {
+                gameSession.state.players.shift();
+            }
+            // Update remaining players
+            broadcastLobbyState(playerSession.sessionId);
+        }
+    }
+
+    playerSessions.delete(ws);
+}
+
+function broadcastGameState(sessionId) {
+    const game = games.get(sessionId);
+    if (!game) return;
+
+    game.connections.forEach((ws, playerName) => {
+        if (ws.readyState === WebSocket.OPEN) {
+            const gameState = game.state.getGameState(playerName);
+            ws.send(JSON.stringify(gameState));
+        }
+    });
+}
+
+function broadcastLobbyState(sessionId) {
+    const gameSession = games.get(sessionId);
+    if (!gameSession) return;
+
+    const lobbyState = {
+        type: 'lobby-state',
+        sessionId: sessionId,
+        hostName: gameSession.state.players[0],
+        players: gameSession.state.players
+    };
+
+    log("Broadcasting lobby state:", lobbyState);
+    
+    // Send to all connected players
+    gameSession.connections.forEach((ws) => {
+        if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(lobbyState));
+        }
+    });
+}
 
 server.listen(8080, () => {
     console.log("WebSocket Server running on port 8080");

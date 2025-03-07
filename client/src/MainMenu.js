@@ -1,51 +1,104 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-
-const ws = new WebSocket("ws://localhost:8080");
+import { websocketService } from "./services/websocket";
 
 function MainMenu() {
     const navigate = useNavigate();
-    const [sessionId, setSessionId] = useState("");
     const [playerName, setPlayerName] = useState("");
+    const [gameId, setGameId] = useState("");
 
-    ws.onmessage = (message) => {
-        const data = JSON.parse(message.data);
-
-        if (data.type === "game-created") {
-            localStorage.setItem("playerName", playerName);
-            navigate(`/lobby/${data.sessionId}/${playerName}`);
-        } else if (data.type === "game-joined") {
-            localStorage.setItem("playerName", playerName);
-            navigate(`/lobby/${sessionId}/${playerName}`);
+    useEffect(() => {
+        const storedName = localStorage.getItem("playerName");
+        if (storedName) {
+            setPlayerName(storedName);
         }
-    };
+
+        // Connect to WebSocket
+        websocketService.connect();
+
+        // Handle messages
+        const handleMessage = (event) => {
+            const data = JSON.parse(event.data);
+            console.log("MainMenu received message:", data);
+
+            if (data.type === 'game-created' && data.success) {
+                console.log("Game created, navigating to:", `/lobby/${data.sessionId}`);
+                navigate(`/lobby/${data.sessionId}`);
+            } else if (data.type === 'join-game' && data.success) {
+                console.log("Game joined, navigating to:", `/lobby/${data.sessionId}`);
+                navigate(`/lobby/${data.sessionId}`);
+            }
+        };
+
+        websocketService.addMessageListener(handleMessage);
+
+        return () => {
+            websocketService.removeMessageListener(handleMessage);
+        };
+    }, [navigate]);
 
     const createGame = () => {
-        if (!playerName) {
-            alert("Enter your name first!");
+        if (!playerName.trim()) {
+            alert("Please enter your name");
             return;
         }
-        ws.send(JSON.stringify({ type: "create-game", playerName }));
+
+        localStorage.setItem("playerName", playerName);
+        websocketService.send({
+            type: "create-game",
+            playerName: playerName
+        });
     };
 
     const joinGame = () => {
-        if (!sessionId || !playerName) {
-            alert("Enter game ID and your name!");
+        if (!playerName.trim() || !gameId.trim()) {
+            alert("Please enter both your name and game ID");
             return;
         }
-        ws.send(JSON.stringify({ type: "join-game", sessionId, playerName }));
+
+        localStorage.setItem("playerName", playerName);
+        websocketService.send({
+            type: "join-game",
+            sessionId: gameId,
+            playerName: playerName
+        });
     };
 
     return (
-        <div>
+        <div style={{ padding: '20px' }}>
             <h1>Card Game</h1>
-            <input type="text" placeholder="Your Name" onChange={(e) => setPlayerName(e.target.value)} />
-
-            <button onClick={createGame}>Create Game</button>
-
-            <h2>Join Game</h2>
-            <input type="text" placeholder="Game ID" onChange={(e) => setSessionId(e.target.value)} />
-            <button onClick={joinGame}>Join</button>
+            <div style={{ marginBottom: '20px' }}>
+                <input
+                    type="text"
+                    placeholder="Enter your name"
+                    value={playerName}
+                    onChange={(e) => setPlayerName(e.target.value)}
+                    style={{ padding: '10px', marginRight: '10px' }}
+                />
+            </div>
+            <div style={{ marginBottom: '20px' }}>
+                <button 
+                    onClick={createGame}
+                    style={{ padding: '10px 20px', marginRight: '10px' }}
+                >
+                    Create New Game
+                </button>
+            </div>
+            <div>
+                <input
+                    type="text"
+                    placeholder="Enter game ID"
+                    value={gameId}
+                    onChange={(e) => setGameId(e.target.value)}
+                    style={{ padding: '10px', marginRight: '10px' }}
+                />
+                <button 
+                    onClick={joinGame}
+                    style={{ padding: '10px 20px' }}
+                >
+                    Join Game
+                </button>
+            </div>
         </div>
     );
 }

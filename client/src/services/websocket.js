@@ -65,12 +65,17 @@ class WebSocketService {
     }
 
     send(message) {
-        this.log("Attempting to send:", message);
+        console.log("WebSocket attempting to send message:", message); // Debug log
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            this.ws.send(JSON.stringify(message));
-            this.log("Message sent successfully");
+            try {
+                const messageString = JSON.stringify(message);
+                this.ws.send(messageString);
+                console.log("WebSocket message sent successfully:", messageString); // Debug log
+            } catch (error) {
+                console.error("Error sending WebSocket message:", error);
+            }
         } else {
-            this.log("Failed to send - WebSocket not connected");
+            console.error("WebSocket not connected. Ready state:", this.ws?.readyState);
         }
     }
 

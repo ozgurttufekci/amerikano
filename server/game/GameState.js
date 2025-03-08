@@ -4,7 +4,7 @@ class GameState {
         this.players = players;
         this.currentRound = 1;
         this.scores = {};
-        this.players.forEach(player => this.scores[player] = 0);
+        this.players.forEach(player => this.scores[player] = {});
         this.currentPlayerIndex = 0;
         this.deck = [];
         this.discardPile = [];
@@ -114,6 +114,26 @@ class GameState {
     }
 
     validateOpenHand(playerName, selectedCards) {
+        // Check if player has drawn a card this turn
+        if (this.gamePhase === 'draw') {
+            return {
+                success: false,
+                message: 'You must draw a card before opening a hand'
+            };
+        }
+
+        // First check if this would leave the player with no cards
+        const remainingCards = this.hands[playerName].filter(
+            card => !selectedCards.includes(card)
+        ).length;
+        
+        if (remainingCards === 0) {
+            return {
+                success: false,
+                message: 'You must keep at least one card in your hand'
+            };
+        }
+
         if (this.openedHands.has(playerName)) {
             // Player has already opened their hand, validate additional hand
             const validationResult = this.validateAdditionalHand(selectedCards);
@@ -262,13 +282,15 @@ class GameState {
     completeRound() {
         this.players.forEach(player => {
             if (this.hands[player].length > 0) {
-                this.scores[player] += this.calculateHandScore(this.hands[player]);
+                this.scores[player][this.currentRound] = this.calculateHandScore(this.hands[player]);
+            } else {
+                this.scores[player][this.currentRound] = 0;
             }
         });
 
         this.currentRound++;
         if (this.currentRound <= 13) {
-            this.tableCards = {}; // Clear table cards when round completes
+            this.tableCards = {};
             this.openedHands.clear();
             this.initializeGame();
         }
@@ -410,10 +432,11 @@ class GameState {
             discardPile: this.discardPile,
             scores: this.scores,
             roundRules: GameState.ROUND_RULES[this.currentRound].description,
-            tableCards: Object.values(this.tableCards).flat(), // Combine all opened cards
+            tableCards: Object.values(this.tableCards).flat(),
             handOpened: this.openedHands.has(playerName),
             gamePhase: this.gamePhase,
-            isYourTurn: this.getCurrentPlayer() === playerName
+            isYourTurn: this.getCurrentPlayer() === playerName,
+            players: this.players
         };
     }
 }

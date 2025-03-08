@@ -58,6 +58,9 @@ wss.on("connection", (ws) => {
                 case 'open-hand':
                     handleOpenHand(ws, data);
                     break;
+                case 'player-disconnected':
+                    handlePlayerDisconnected(ws, data);
+                    break;
                 default:
                     log("Unhandled message type:", type);
             }
@@ -178,7 +181,7 @@ function handleJoinGame(ws, data) {
     game.connections.set(data.playerName, ws);
     
     // Initialize score for new player
-    game.state.scores[data.playerName] = 0;
+    game.state.scores[data.playerName] = {};
     
     // Store player session
     playerSessions.set(ws, {
@@ -339,6 +342,49 @@ function handleOpenHand(ws, data) {
     }
 }
 
+function handlePlayerDisconnected(ws, data) {
+    const { sessionId, playerName } = data;
+    const gameSession = games.get(sessionId);
+    
+    if (gameSession) {
+        // Remove the player's connection
+        gameSession.connections.delete(playerName);
+        
+        // Check if player was host
+        const wasHost = gameSession.state.players[0] === playerName;
+        
+        // Remove player from the game's player list
+        gameSession.state.players = gameSession.state.players.filter(p => p !== playerName);
+        
+        if (gameSession.state.players.length === 0) {
+            // If no players left, delete the game
+            games.delete(sessionId);
+        } else {
+            // Notify remaining players about the disconnect
+            gameSession.connections.forEach((playerWs) => {
+                if (playerWs.readyState === WebSocket.OPEN) {
+                    playerWs.send(JSON.stringify({
+                        type: 'player-disconnected',
+                        playerName: playerName,
+                        wasHost: wasHost
+                    }));
+                }
+            });
+            
+            // If host left, update game state and broadcast
+            if (wasHost) {
+                broadcastGameState(sessionId);
+            }
+            
+            // Update lobby state for remaining players
+            broadcastLobbyState(sessionId);
+        }
+    }
+    
+    // Clean up player session
+    playerSessions.delete(ws);
+}
+
 function handlePlayerDisconnect(ws) {
     const playerSession = playerSessions.get(ws);
     if (!playerSession) return;
@@ -346,6 +392,7 @@ function handlePlayerDisconnect(ws) {
     const gameSession = games.get(playerSession.sessionId);
     if (gameSession) {
         gameSession.connections.delete(playerSession.playerName);
+        const wasHost = playerSession.playerName === gameSession.state.players[0];
         gameSession.state.players = gameSession.state.players.filter(p => p !== playerSession.playerName);
         
         if (gameSession.state.players.length === 0) {
@@ -357,17 +404,17 @@ function handlePlayerDisconnect(ws) {
                     playerWs.send(JSON.stringify({
                         type: 'player-disconnected',
                         playerName: playerSession.playerName,
-                        wasHost: playerSession.playerName === gameSession.state.players[0]
+                        wasHost: wasHost
                     }));
                 }
             });
             
             // Update host if current host left
-            if (playerSession.playerName === gameSession.state.players[0]) {
-                gameSession.state.players.shift();
+            if (wasHost) {
+                // The host left, so we don't need to shift since filter already removed them
+                // Just broadcast the new state to everyone
+                broadcastGameState(playerSession.sessionId);
             }
-            // Update remaining players
-            broadcastLobbyState(playerSession.sessionId);
         }
     }
 

@@ -1,0 +1,15 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+    <!-- Card background -->
+    <rect x="56" y="56" width="400" height="400" rx="20" fill="white" stroke="black" stroke-width="2"/>
+    
+    <!-- Ace symbol in corners -->
+    <text x="86" y="126" font-family="Arial" font-size="40" fill="red">A</text>
+    <text x="426" y="426" font-family="Arial" font-size="40" fill="red" transform="rotate(180 426 426)">A</text>
+    
+    <!-- Heart symbol in corners -->
+    <path d="M86 146 Q86 166 106 166 Q126 166 126 146 Q126 126 106 136 Q86 126 86 146Z" fill="red"/>
+    <path d="M426 366 Q426 386 446 386 Q466 386 466 366 Q466 346 446 356 Q426 346 426 366Z" fill="red" transform="rotate(180 446 366)"/>
+    
+    <!-- Large center heart -->
+    <path d="M256 356 Q156 356 156 256 Q156 156 256 196 Q356 156 356 256 Q356 356 256 356Z" fill="red"/>
+</svg> 

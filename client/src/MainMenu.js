@@ -66,7 +66,7 @@ function MainMenu() {
 
     return (
         <div style={{ padding: '20px' }}>
-            <h1>Card Game</h1>
+            <h1>Amerikano</h1>
             <div style={{ marginBottom: '20px' }}>
                 <input
                     type="text"

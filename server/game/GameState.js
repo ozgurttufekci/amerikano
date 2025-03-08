@@ -15,19 +15,19 @@ class GameState {
     }
 
     static ROUND_RULES = {
-        1: { description: "2 sets of 3", validate: (cards) => this.validateTwoSetsOfThree(cards) },
-        2: { description: "1 set of 3 + 1 run of 4", validate: (cards) => this.validateSetAndRun(cards) },
-        3: { description: "2 runs of 4", validate: (cards) => this.validateTwoRunsOfFour(cards) },
-        4: { description: "3 sets of 3", validate: (cards) => this.validateThreeSetsOfThree(cards) },
-        5: { description: "2 sets of 3 + 1 run of 3", validate: (cards) => this.validateTwoSetsAndRun(cards) },
-        6: { description: "1 set of 3 + 1 run of 6", validate: (cards) => this.validateSetAndLongRun(cards) },
-        7: { description: "2 sets of 4", validate: (cards) => this.validateTwoSetsOfFour(cards) },
-        8: { description: "3 runs of 3", validate: (cards) => this.validateThreeRunsOfThree(cards) },
-        9: { description: "4 sets of 3", validate: (cards) => this.validateFourSetsOfThree(cards) },
-        10: { description: "2 sets of 3 + 1 run of 5", validate: (cards) => this.validateTwoSetsAndLongRun(cards) },
-        11: { description: "3 sets of 4", validate: (cards) => this.validateThreeSetsOfFour(cards) },
+        1: { description: "1 set of 3", validate: (cards) => this.validateOneSetOfThree(cards) },
+        2: { description: "1 run of 3", validate: (cards) => this.validateOneRunOfThree(cards) },
+        3: { description: "1 set of 3 + 1 run of 3", validate: (cards) => this.validateSetAndRun(cards) },
+        4: { description: "2 sets of 3", validate: (cards) => this.validateTwoSetsOfThree(cards) },
+        5: { description: "2 runs of 3", validate: (cards) => this.validateTwoRunsOfThree(cards) },
+        6: { description: "1 set of 4", validate: (cards) => this.validateOneSetOfFour(cards) },
+        7: { description: "1 run of 4", validate: (cards) => this.validateOneRunOfFour(cards) },
+        8: { description: "1 set of 4 + 1 run of 4", validate: (cards) => this.validateSetAndRunOfFour(cards) },
+        9: { description: "2 sets of 4", validate: (cards) => this.validateTwoSetsOfFour(cards) },
+        10: { description: "2 runs of 4", validate: (cards) => this.validateTwoRunsOfFour(cards) },
+        11: { description: "1 run of 5", validate: (cards) => this.validateOneRunOfFive(cards) },
         12: { description: "2 runs of 5", validate: (cards) => this.validateTwoRunsOfFive(cards) },
-        13: { description: "1 run of 8 + 1 set of 4", validate: (cards) => this.validateLongRunAndSet(cards) }
+        13: { description: "Finish from hand", validate: (cards) => this.validateFinishFromHand(cards) }
     };
 
     initializeGame() {
@@ -42,12 +42,14 @@ class GameState {
         const values = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
         const deck = [];
         
-        for (let suit of suits) {
-            for (let value of values) {
-                deck.push(`${value}${suit}`);
+        for (let i = 0; i < 2; i++) {
+            for (let suit of suits) {
+                for (let value of values) {
+                    deck.push(`${value}${suit}`);
+                }
             }
         }
-        return deck.concat(deck); // Two decks
+        return deck;
     }
 
     shuffleDeck() {
@@ -60,7 +62,7 @@ class GameState {
     dealCards() {
         this.hands = {};
         this.players.forEach(player => {
-            this.hands[player] = this.deck.splice(0, 10);
+            this.hands[player] = this.deck.splice(0, 13);
         });
     }
 
@@ -80,7 +82,6 @@ class GameState {
 
         const card = fromDiscard ? this.discardPile.pop() : this.deck.pop();
         
-        // Reshuffle discard pile if deck is empty
         if (!fromDiscard && this.deck.length === 0) {
             const topCard = this.discardPile.pop();
             this.deck = this.discardPile;
@@ -102,7 +103,6 @@ class GameState {
         this.discardPile.push(card);
         this.gamePhase = "draw";
         
-        // Check if player has won the round
         if (this.hands[playerName].length === 0) {
             this.completeRound();
             return true;
@@ -126,14 +126,12 @@ class GameState {
     }
 
     completeRound() {
-        // Calculate scores
         this.players.forEach(player => {
             if (this.hands[player].length > 0) {
                 this.scores[player] += this.calculateHandScore(this.hands[player]);
             }
         });
 
-        // Prepare next round
         this.currentRound++;
         if (this.currentRound <= 13) {
             this.openedHands.clear();
@@ -150,7 +148,6 @@ class GameState {
         }, 0);
     }
 
-    // Validation helper methods
     static validateSet(cards, size) {
         if (cards.length !== size) return false;
         const values = cards.map(card => card.charAt(0));
@@ -174,16 +171,84 @@ class GameState {
         return true;
     }
 
-    // Round validation methods
+    static validateOneSetOfThree(cards) {
+        if (cards.length !== 3) return false;
+        return this.validateSet(cards, 3);
+    }
+
+    static validateOneRunOfThree(cards) {
+        if (cards.length !== 3) return false;
+        return this.validateRun(cards, 3);
+    }
+
+    static validateSetAndRun(cards) {
+        if (cards.length !== 5) return false;
+        const set = cards.slice(0, 3);
+        const run = cards.slice(3);
+        return this.validateSet(set, 3) && this.validateRun(run, 4);
+    }
+
     static validateTwoSetsOfThree(cards) {
-        // Implementation for round 1
         if (cards.length !== 6) return false;
         const set1 = cards.slice(0, 3);
         const set2 = cards.slice(3);
         return this.validateSet(set1, 3) && this.validateSet(set2, 3);
     }
 
-    // ... implement other validation methods for each round ...
+    static validateTwoRunsOfThree(cards) {
+        if (cards.length !== 6) return false;
+        const run1 = cards.slice(0, 3);
+        const run2 = cards.slice(3);
+        return this.validateRun(run1, 3) && this.validateRun(run2, 3);
+    }
+
+    static validateOneSetOfFour(cards) {
+        if (cards.length !== 4) return false;
+        return this.validateSet(cards, 4);
+    }
+
+    static validateOneRunOfFour(cards) {
+        if (cards.length !== 4) return false;
+        return this.validateRun(cards, 4);
+    }
+
+    static validateSetAndRunOfFour(cards) {
+        if (cards.length !== 5) return false;
+        const set = cards.slice(0, 3);
+        const run = cards.slice(3);
+        return this.validateSet(set, 3) && this.validateRun(run, 4);
+    }
+
+    static validateTwoSetsOfFour(cards) {
+        if (cards.length !== 8) return false;
+        const set1 = cards.slice(0, 4);
+        const set2 = cards.slice(4);
+        return this.validateSet(set1, 4) && this.validateSet(set2, 4);
+    }
+
+    static validateTwoRunsOfFour(cards) {
+        if (cards.length !== 8) return false;
+        const run1 = cards.slice(0, 4);
+        const run2 = cards.slice(4);
+        return this.validateRun(run1, 4) && this.validateRun(run2, 4);
+    }
+
+    static validateOneRunOfFive(cards) {
+        if (cards.length !== 5) return false;
+        return this.validateRun(cards, 5);
+    }
+
+    static validateTwoRunsOfFive(cards) {
+        if (cards.length !== 10) return false;
+        const run1 = cards.slice(0, 5);
+        const run2 = cards.slice(5);
+        return this.validateRun(run1, 5) && this.validateRun(run2, 5);
+    }
+
+    static validateFinishFromHand(cards) {
+        if (cards.length !== 13) return false;
+        return true; // Assuming any 13 cards are valid for this rule
+    }
 
     getGameState(playerName) {
         return {
@@ -194,9 +259,10 @@ class GameState {
             scores: this.scores,
             roundRules: GameState.ROUND_RULES[this.currentRound].description,
             handOpened: this.openedHands.has(playerName),
-            gamePhase: this.gamePhase
+            gamePhase: this.gamePhase,
+            isYourTurn: this.getCurrentPlayer() === playerName
         };
     }
 }
 
-module.exports = GameState; 
+module.exports = GameState;

@@ -103,7 +103,7 @@ function LobbyPage() {
                     marginBottom: '20px',
                     color: '#333'
                 }}>
-                    Game Lobby
+                    Amerikano Lobby
                 </h1>
 
                 <div style={{

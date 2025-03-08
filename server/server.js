@@ -177,6 +177,9 @@ function handleJoinGame(ws, data) {
     game.state.players.push(data.playerName);
     game.connections.set(data.playerName, ws);
     
+    // Initialize score for new player
+    game.state.scores[data.playerName] = 0;
+    
     // Store player session
     playerSessions.set(ws, {
         sessionId: data.sessionId,
@@ -283,22 +286,13 @@ function handlePlayCard(ws, data) {
         return;
     }
 
-    const result = game.state.playCard(data.playerName, data.cardIndex);
-    console.log('Play card result:', result);
-
-    if (result.success) {
-        // Broadcast updated game state to all players
-        game.connections.forEach((playerWs, playerName) => {
-            const gameState = game.state.getGameState(playerName);
-            if (result.message === "Round complete") {
-                gameState.type = 'round-complete';
-            }
-            playerWs.send(JSON.stringify(gameState));
-        });
+    const success = game.state.discardCard(data.playerName, data.cardIndex);
+    if (success) {
+        broadcastGameState(data.sessionId);
     } else {
         ws.send(JSON.stringify({
             type: 'error',
-            message: result.message
+            message: 'Invalid play action'
         }));
     }
 }
@@ -345,6 +339,17 @@ function handlePlayerDisconnect(ws) {
         if (gameSession.state.players.length === 0) {
             games.delete(playerSession.sessionId);
         } else {
+            // Notify remaining players about the disconnect
+            gameSession.connections.forEach((playerWs) => {
+                if (playerWs.readyState === WebSocket.OPEN) {
+                    playerWs.send(JSON.stringify({
+                        type: 'player-disconnected',
+                        playerName: playerSession.playerName,
+                        wasHost: playerSession.playerName === gameSession.state.players[0]
+                    }));
+                }
+            });
+            
             // Update host if current host left
             if (playerSession.playerName === gameSession.state.players[0]) {
                 gameSession.state.players.shift();

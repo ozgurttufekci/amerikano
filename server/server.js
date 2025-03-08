@@ -320,10 +320,22 @@ function handleDiscardCard(ws, data) {
 
 function handleOpenHand(ws, data) {
     const gameSession = games.get(data.sessionId);
-    if (!gameSession) return;
+    if (!gameSession) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Game not found'
+        }));
+        return;
+    }
 
-    if (gameSession.state.validateOpenHand(data.playerName, data.selectedCards)) {
+    const validationResult = gameSession.state.validateOpenHand(data.playerName, data.selectedCards);
+    if (validationResult.success) {
         broadcastGameState(data.sessionId);
+    } else {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: `Invalid hand: ${validationResult.message}`
+        }));
     }
 }
 

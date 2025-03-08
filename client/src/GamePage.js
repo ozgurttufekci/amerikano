@@ -21,6 +21,7 @@ const ROUND_DESCRIPTIONS = {
 function GamePage() {
     const { sessionId } = useParams();
     const navigate = useNavigate();
+    const [errorMessage, setErrorMessage] = useState(null);
     const [gameState, setGameState] = useState({
         hand: [],
         discardPile: [],
@@ -31,7 +32,8 @@ function GamePage() {
         handOpened: false,
         gamePhase: "draw",
         isYourTurn: false,
-        canPlay: false
+        canPlay: false,
+        tableCards: [],
     });
     const [disconnectedPlayer, setDisconnectedPlayer] = useState(null);
     const [sortType, setSortType] = useState('suit');
@@ -53,7 +55,10 @@ function GamePage() {
                 const data = JSON.parse(event.data);
                 console.log("Received game message:", data);
                 
-                if (data.type === 'player-disconnected') {
+                if (data.type === 'error') {
+                    setErrorMessage(data.message);
+                    setSelectedCards([]);
+                } else if (data.type === 'player-disconnected') {
                     setDisconnectedPlayer(data);
                 } else {
                     setGameState(data);
@@ -80,6 +85,15 @@ function GamePage() {
         };
     }, [sessionId, navigate]);
 
+    useEffect(() => {
+        if (errorMessage) {
+            const timer = setTimeout(() => {
+                setErrorMessage(null);
+            }, 5000);
+            return () => clearTimeout(timer);
+        }
+    }, [errorMessage]);
+
     const handleDrawCard = (fromDiscard = false) => {
         if (!gameState.isYourTurn || gameState.gamePhase !== 'draw') {
             alert("You can't draw a card now!");
@@ -97,10 +111,9 @@ function GamePage() {
         });
     };
 
-    const handleCardSelect = (card, index) => {
+    const handleCardSelect = (card, originalIndex) => {
         if (!gameState.isYourTurn) return;
         
-        const originalIndex = gameState.hand.indexOf(card);
         if (selectedCards.includes(originalIndex)) {
             setSelectedCards(selectedCards.filter(i => i !== originalIndex));
         } else {
@@ -139,13 +152,13 @@ function GamePage() {
         }
     }, [gameState.gamePhase, gameState.isYourTurn]);
 
-    const sortHand = (cards, type) => {
-        if (!cards) return [];
+    const sortHand = (cardObjects, type) => {
+        if (!cardObjects) return [];
         
-        const getValue = (card) => {
-            if (card.startsWith('10')) return 9;  // 9 because we want it between 9 and J
+        const getValue = (cardStr) => {
+            if (cardStr.startsWith('10')) return 9;
             
-            const value = card.charAt(0);
+            const value = cardStr.charAt(0);
             const values = {
                 '2': 1, '3': 2, '4': 3, '5': 4, '6': 5, 
                 '7': 6, '8': 7, '9': 8,
@@ -154,32 +167,32 @@ function GamePage() {
             return values[value] || parseInt(value);
         };
 
-        const getSuit = (card) => {
-            if (card.startsWith('10')) return card.charAt(2);
-            return card.charAt(1);
+        const getSuit = (cardStr) => {
+            if (cardStr.startsWith('10')) return cardStr.charAt(2);
+            return cardStr.charAt(1);
         };
 
         const suitOrder = {'♥': 0, '♠': 1, '♦': 2, '♣': 3};
 
-        const sortedCards = [...cards];
+        const sortedCards = [...cardObjects];
         
         switch(type) {
             case 'number':
                 sortedCards.sort((a, b) => {
-                    const valueA = getValue(a);
-                    const valueB = getValue(b);
+                    const valueA = getValue(a.card);
+                    const valueB = getValue(b.card);
                     if (valueA === valueB) {
-                        return suitOrder[getSuit(a)] - suitOrder[getSuit(b)];
+                        return suitOrder[getSuit(a.card)] - suitOrder[getSuit(b.card)];
                     }
                     return valueA - valueB;
                 });
                 break;
             case 'suit':
                 sortedCards.sort((a, b) => {
-                    const suitA = getSuit(a);
-                    const suitB = getSuit(b);
+                    const suitA = getSuit(a.card);
+                    const suitB = getSuit(b.card);
                     if (suitA === suitB) {
-                        return getValue(a) - getValue(b);
+                        return getValue(a.card) - getValue(b.card);
                     }
                     return suitOrder[suitA] - suitOrder[suitB];
                 });
@@ -192,142 +205,204 @@ function GamePage() {
     };
 
     return (
-        <div style={{ 
-            padding: '20px',
-            maxWidth: '1400px',
-            margin: '0 auto',
-            fontFamily: 'Arial, sans-serif',
-            display: 'flex',
-            gap: '20px'
-        }}>
-            <div style={{ flex: '1' }}>
+        <div style={{ padding: '20px', position: 'relative' }}>
+            {errorMessage && (
                 <div style={{
-                    marginBottom: '20px',
+                    position: 'fixed',
+                    top: '20px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    zIndex: 1000,
+                    backgroundColor: '#ffebee',
+                    color: '#c62828',
+                    padding: '12px 20px',
+                    borderRadius: '4px',
+                    boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
                     display: 'flex',
-                    justifyContent: 'flex-start'
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    minWidth: '300px',
+                    maxWidth: '80%',
+                    animation: 'slideDown 0.3s ease-out'
                 }}>
-                    <button 
-                        onClick={() => navigate("/")}
+                    <span style={{ 
+                        flex: 1,
+                        marginRight: '12px'
+                    }}>
+                        {errorMessage}
+                    </span>
+                    <button
+                        onClick={() => setErrorMessage(null)}
                         style={{
-                            padding: '8px 16px',
-                            fontSize: '14px',
+                            background: 'none',
+                            border: 'none',
+                            color: '#c62828',
                             cursor: 'pointer',
-                            border: '1px solid #ccc',
-                            borderRadius: '4px',
-                            backgroundColor: '#f8f9fa'
+                            fontSize: '20px',
+                            padding: '0 8px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
                         }}
+                        aria-label="Close error message"
                     >
-                        ← Back to Menu
+                        ×
                     </button>
                 </div>
+            )}
 
-                {disconnectedPlayer && (
+            <style>
+                {`
+                    @keyframes slideDown {
+                        from {
+                            transform: translate(-50%, -100%);
+                            opacity: 0;
+                        }
+                        to {
+                            transform: translate(-50%, 0);
+                            opacity: 1;
+                        }
+                    }
+                `}
+            </style>
+
+            <div style={{ 
+                padding: '20px',
+                maxWidth: '1400px',
+                margin: '0 auto',
+                fontFamily: 'Arial, sans-serif',
+                display: 'flex',
+                gap: '20px'
+            }}>
+                <div style={{ flex: '1' }}>
                     <div style={{
-                        backgroundColor: '#ff5252',
-                        color: 'white',
-                        padding: '15px',
-                        borderRadius: '8px',
                         marginBottom: '20px',
                         display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center'
+                        justifyContent: 'flex-start'
                     }}>
-                        <div>
-                            <strong>{disconnectedPlayer.playerName}</strong> has disconnected.
-                            {disconnectedPlayer.wasHost ? " (Host)" : ""}
-                        </div>
-                        <button
-                            onClick={() => navigate('/')}
+                        <button 
+                            onClick={() => navigate("/")}
                             style={{
                                 padding: '8px 16px',
-                                backgroundColor: 'white',
-                                color: '#ff5252',
-                                border: 'none',
-                                borderRadius: '4px',
+                                fontSize: '14px',
                                 cursor: 'pointer',
-                                fontWeight: 'bold'
+                                border: '1px solid #ccc',
+                                borderRadius: '4px',
+                                backgroundColor: '#f8f9fa'
                             }}
                         >
-                            Return to Menu
+                            ← Back to Menu
                         </button>
                     </div>
-                )}
 
-                <div style={{
-                    marginBottom: '20px'
-                }}>
-                    <h1>Round {gameState?.currentRound || 1}</h1>
-                    <h3 style={{ color: '#666', margin: '5px 0' }}>Playing as: {localStorage.getItem("playerName")}</h3>
-                </div>
-
-                <div style={{
-                    backgroundColor: '#f8f9fa',
-                    padding: '15px',
-                    borderRadius: '8px',
-                    marginBottom: '20px'
-                }}>
-                    <h3>Current Player: {gameState?.currentPlayer || ''}</h3>
-                    <p>Phase: {gameState?.gamePhase === 'draw' ? 'Draw a card' : 'Discard a card'}</p>
-                    {gameState?.isYourTurn && (
-                        <p style={{ color: '#4CAF50', fontWeight: 'bold' }}>
-                            {gameState.gamePhase === 'draw' 
-                                ? "It's your turn! Draw a card." 
-                                : "Choose a card to discard."}
-                        </p>
+                    {disconnectedPlayer && (
+                        <div style={{
+                            backgroundColor: '#ff5252',
+                            color: 'white',
+                            padding: '15px',
+                            borderRadius: '8px',
+                            marginBottom: '20px',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center'
+                        }}>
+                            <div>
+                                <strong>{disconnectedPlayer.playerName}</strong> has disconnected.
+                                {disconnectedPlayer.wasHost ? " (Host)" : ""}
+                            </div>
+                            <button
+                                onClick={() => navigate('/')}
+                                style={{
+                                    padding: '8px 16px',
+                                    backgroundColor: 'white',
+                                    color: '#ff5252',
+                                    border: 'none',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer',
+                                    fontWeight: 'bold'
+                                }}
+                            >
+                                Return to Menu
+                            </button>
+                        </div>
                     )}
-                </div>
 
-                <div style={{ marginBottom: '30px' }}>
                     <div style={{
-                        display: 'flex',
-                        gap: '10px',
-                        marginBottom: '10px',
-                        alignItems: 'center'
-                    }}>
-                        <h3 style={{ margin: 0 }}>Sort by:</h3>
-                        <button
-                            onClick={() => setSortType('number')}
-                            style={{
-                                padding: '8px 16px',
-                                fontSize: '14px',
-                                backgroundColor: sortType === 'number' ? '#4CAF50' : '#f0f0f0',
-                                color: sortType === 'number' ? 'white' : 'black',
-                                border: 'none',
-                                borderRadius: '4px',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            Number
-                        </button>
-                        <button
-                            onClick={() => setSortType('suit')}
-                            style={{
-                                padding: '8px 16px',
-                                fontSize: '14px',
-                                backgroundColor: sortType === 'suit' ? '#4CAF50' : '#f0f0f0',
-                                color: sortType === 'suit' ? 'white' : 'black',
-                                border: 'none',
-                                borderRadius: '4px',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            Suit
-                        </button>
-                    </div>
-
-                    <h3>Your Hand ({gameState?.hand?.length || 0} cards):</h3>
-                    <div style={{ 
-                        display: 'flex', 
-                        flexWrap: 'wrap', 
-                        gap: '10px',
                         marginBottom: '20px'
                     }}>
-                        {sortHand(gameState?.hand, sortType).map((card, index) => {
-                            const originalIndex = gameState.hand.indexOf(card);
-                            return (
+                        <h1>Round {gameState?.currentRound || 1}</h1>
+                        <h3 style={{ color: '#666', margin: '5px 0' }}>Playing as: {localStorage.getItem("playerName")}</h3>
+                    </div>
+
+                    <div style={{
+                        backgroundColor: '#f8f9fa',
+                        padding: '15px',
+                        borderRadius: '8px',
+                        marginBottom: '20px'
+                    }}>
+                        <h3>Current Player: {gameState?.currentPlayer || ''}</h3>
+                        <p>Phase: {gameState?.gamePhase === 'draw' ? 'Draw a card' : 'Discard a card'}</p>
+                        {gameState?.isYourTurn && (
+                            <p style={{ color: '#4CAF50', fontWeight: 'bold' }}>
+                                {gameState.gamePhase === 'draw' 
+                                    ? "It's your turn! Draw a card." 
+                                    : "Choose a card to discard."}
+                            </p>
+                        )}
+                    </div>
+
+                    <div style={{ marginBottom: '30px' }}>
+                        <div style={{
+                            display: 'flex',
+                            gap: '10px',
+                            marginBottom: '10px',
+                            alignItems: 'center'
+                        }}>
+                            <h3 style={{ margin: 0 }}>Sort by:</h3>
+                            <button
+                                onClick={() => setSortType('number')}
+                                style={{
+                                    padding: '8px 16px',
+                                    fontSize: '14px',
+                                    backgroundColor: sortType === 'number' ? '#4CAF50' : '#f0f0f0',
+                                    color: sortType === 'number' ? 'white' : 'black',
+                                    border: 'none',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                Number
+                            </button>
+                            <button
+                                onClick={() => setSortType('suit')}
+                                style={{
+                                    padding: '8px 16px',
+                                    fontSize: '14px',
+                                    backgroundColor: sortType === 'suit' ? '#4CAF50' : '#f0f0f0',
+                                    color: sortType === 'suit' ? 'white' : 'black',
+                                    border: 'none',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                Suit
+                            </button>
+                        </div>
+
+                        <h3>Your Hand ({gameState?.hand?.length || 0} cards):</h3>
+                        <div style={{ 
+                            display: 'flex', 
+                            flexWrap: 'wrap', 
+                            gap: '10px',
+                            marginBottom: '20px'
+                        }}>
+                            {sortHand(gameState?.hand?.map((card, index) => ({
+                                card,
+                                originalIndex: index
+                            })), sortType).map(({ card, originalIndex }) => (
                                 <button
-                                    key={index}
-                                    onClick={() => handleCardSelect(card, index)}
+                                    key={`${card}-${originalIndex}`}
+                                    onClick={() => handleCardSelect(card, originalIndex)}
                                     disabled={!gameState.isYourTurn}
                                     style={{
                                         padding: '20px',
@@ -346,173 +421,236 @@ function GamePage() {
                                                     : '#f0f0f0',
                                         cursor: gameState.isYourTurn ? 'pointer' : 'not-allowed',
                                         color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
-                                        transition: 'all 0.3s ease'
+                                        transition: 'all 0.3s ease',
+                                        position: 'relative'
                                     }}
                                 >
                                     {card}
+                                    {process.env.NODE_ENV === 'development' && (
+                                        <small style={{
+                                            position: 'absolute',
+                                            bottom: '2px',
+                                            right: '2px',
+                                            fontSize: '8px',
+                                            opacity: 0.5
+                                        }}>
+                                            {originalIndex}
+                                        </small>
+                                    )}
                                 </button>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                <div style={{ marginBottom: '30px' }}>
-                    <div style={{
-                        display: 'flex',
-                        gap: '20px',
-                        flexWrap: 'wrap'  // Allow wrapping on smaller screens
-                    }}>
-                        <div>
-                            <h3>Discard Pile:</h3>
-                            <div 
-                                onClick={() => gameState?.gamePhase === 'draw' && gameState?.discardPile?.length > 0 && handleDrawCard(true)}
-                                style={{
-                                    padding: '20px',
-                                    border: '1px solid #ccc',
-                                    borderRadius: '8px',
-                                    width: 'fit-content',
-                                    maxWidth: '120px', // Limit width to force text wrapping
-                                    fontSize: '18px',
-                                    backgroundColor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) ? 'white' : '#f0f0f0',
-                                    cursor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) ? 'pointer' : 'not-allowed',
-                                    color: gameState?.discardPile?.length > 0 && (gameState.discardPile[gameState.discardPile.length - 1].includes('♥') || gameState.discardPile[gameState.discardPile.length - 1].includes('♦')) ? 'red' : 'black',
-                                    wordBreak: 'break-word' // Enable text wrapping
-                                }}
-                            >
-                                {gameState?.discardPile?.length > 0 
-                                    ? gameState.discardPile[gameState.discardPile.length - 1] 
-                                    : 'Empty'}
-                            </div>
-                        </div>
-
-                        <div>
-                            <h3>Draw Pile:</h3>
-                            <div 
-                                onClick={() => gameState?.gamePhase === 'draw' && gameState?.isYourTurn && handleDrawCard(false)}
-                                style={{
-                                    padding: '20px',
-                                    border: '1px solid #ccc',
-                                    borderRadius: '8px',
-                                    width: 'fit-content',
-                                    maxWidth: '120px',
-                                    fontSize: '18px',
-                                    backgroundColor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn) ? 'white' : '#f0f0f0',
-                                    cursor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn) ? 'pointer' : 'not-allowed',
-                                    color: 'black',
-                                    textAlign: 'center',
-                                    wordBreak: 'break-word'
-                                }}
-                            >
-                                Draw
-                            </div>
+                            ))}
                         </div>
                     </div>
-                </div>
 
-                <div>
-                    <h3>Scores:</h3>
-                    <ul style={{ 
-                        listStyle: 'none', 
-                        padding: 0,
-                        display: 'flex',
-                        gap: '20px'
-                    }}>
-                        {Object.entries(gameState?.scores || {}).map(([player, score]) => (
-                            <li key={player} style={{
-                                padding: '10px 20px',
-                                backgroundColor: '#f0f0f0',
-                                borderRadius: '5px'
-                            }}>
-                                {player}: {score}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-
-                <div style={{ marginBottom: '20px' }}>
-                    {gameState?.isYourTurn && (
+                    <div style={{ marginBottom: '30px' }}>
                         <div style={{
                             display: 'flex',
-                            gap: '10px',
-                            alignItems: 'center'
+                            gap: '20px',
+                            flexWrap: 'wrap'
                         }}>
-                            {!gameState.handOpened && (
+                            <div>
+                                <h3>Discard Pile:</h3>
+                                <div 
+                                    onClick={() => gameState?.gamePhase === 'draw' && gameState?.discardPile?.length > 0 && handleDrawCard(true)}
+                                    style={{
+                                        padding: '20px',
+                                        border: '1px solid #ccc',
+                                        borderRadius: '8px',
+                                        width: 'fit-content',
+                                        maxWidth: '120px', // Limit width to force text wrapping
+                                        fontSize: '18px',
+                                        backgroundColor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) ? 'white' : '#f0f0f0',
+                                        cursor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) ? 'pointer' : 'not-allowed',
+                                        color: gameState?.discardPile?.length > 0 && (gameState.discardPile[gameState.discardPile.length - 1].includes('♥') || gameState.discardPile[gameState.discardPile.length - 1].includes('♦')) ? 'red' : 'black',
+                                        wordBreak: 'break-word' // Enable text wrapping
+                                    }}
+                                >
+                                    {gameState?.discardPile?.length > 0 
+                                        ? gameState.discardPile[gameState.discardPile.length - 1] 
+                                        : 'Empty'}
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3>Draw Pile:</h3>
+                                <div 
+                                    onClick={() => gameState?.gamePhase === 'draw' && gameState?.isYourTurn && handleDrawCard(false)}
+                                    style={{
+                                        padding: '20px',
+                                        border: '1px solid #ccc',
+                                        borderRadius: '8px',
+                                        width: 'fit-content',
+                                        maxWidth: '120px',
+                                        fontSize: '18px',
+                                        backgroundColor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn) ? 'white' : '#f0f0f0',
+                                        cursor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn) ? 'pointer' : 'not-allowed',
+                                        color: 'black',
+                                        textAlign: 'center',
+                                        wordBreak: 'break-word'
+                                    }}
+                                >
+                                    Draw
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style={{ marginTop: '20px' }}>
+                            <h3>Table (Opened Hands):</h3>
+                            <div style={{ 
+                                display: 'flex', 
+                                flexWrap: 'wrap', 
+                                gap: '10px',
+                                padding: '15px',
+                                backgroundColor: '#f0f8ff', // Light blue background
+                                borderRadius: '8px',
+                                minHeight: '100px' // Minimum height to show empty state
+                            }}>
+                                {gameState.tableCards.length > 0 ? (
+                                    gameState.tableCards.map((card, index) => (
+                                        <div
+                                            key={index}
+                                            style={{
+                                                padding: '20px',
+                                                fontSize: '18px',
+                                                border: '1px solid #ccc',
+                                                borderRadius: '8px',
+                                                backgroundColor: 'white',
+                                                color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
+                                            }}
+                                        >
+                                            {card}
+                                        </div>
+                                    ))
+                                ) : (
+                                    <div style={{ 
+                                        width: '100%', 
+                                        textAlign: 'center', 
+                                        color: '#666',
+                                        padding: '20px' 
+                                    }}>
+                                        No opened hands yet
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3>Scores:</h3>
+                        <ul style={{ 
+                            listStyle: 'none', 
+                            padding: 0,
+                            display: 'flex',
+                            gap: '20px'
+                        }}>
+                            {Object.entries(gameState?.scores || {}).map(([player, score]) => (
+                                <li key={player} style={{
+                                    padding: '10px 20px',
+                                    backgroundColor: '#f0f0f0',
+                                    borderRadius: '5px'
+                                }}>
+                                    {player}: {score}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+
+                    <div style={{ marginBottom: '20px' }}>
+                        {gameState?.isYourTurn && (
+                            <div style={{
+                                display: 'flex',
+                                gap: '10px',
+                                alignItems: 'center'
+                            }}>
                                 <button
                                     onClick={handleOpenHand}
-                                    disabled={selectedCards.length === 0}
+                                    disabled={selectedCards.length < 3}
                                     style={{
                                         padding: '10px 20px',
                                         fontSize: '16px',
-                                        backgroundColor: selectedCards.length > 0 ? '#2196F3' : '#ccc',
+                                        backgroundColor: selectedCards.length >= 3 ? '#2196F3' : '#ccc',
                                         color: 'white',
                                         border: 'none',
                                         borderRadius: '5px',
-                                        cursor: selectedCards.length > 0 ? 'pointer' : 'not-allowed',
+                                        cursor: selectedCards.length >= 3 ? 'pointer' : 'not-allowed',
                                         transition: 'background-color 0.3s ease'
                                     }}
                                 >
-                                    Open Hand ({selectedCards.length} cards selected)
+                                    {gameState.handOpened 
+                                        ? `Open Additional Hand (${selectedCards.length} cards selected)`
+                                        : `Open Initial Hand - ${ROUND_DESCRIPTIONS[gameState.currentRound]} (${selectedCards.length} cards selected)`
+                                    }
                                 </button>
-                            )}
-                            
-                            {actionPhase === 'discard' && (
-                                <button
-                                    onClick={handleDiscard}
-                                    disabled={selectedCards.length !== 1}
-                                    style={{
-                                        padding: '10px 20px',
-                                        fontSize: '16px',
-                                        backgroundColor: selectedCards.length === 1 ? '#4CAF50' : '#ccc',
-                                        color: 'white',
-                                        border: 'none',
-                                        borderRadius: '5px',
-                                        cursor: selectedCards.length === 1 ? 'pointer' : 'not-allowed',
-                                        transition: 'background-color 0.3s ease'
-                                    }}
-                                >
-                                    {selectedCards.length === 1 
-                                        ? "Discard Selected Card" 
-                                        : selectedCards.length === 0 
-                                            ? "Select a Card to Discard"
-                                            : "Select Only One Card to Discard"}
-                                </button>
-                            )}
-                        </div>
-                    )}
+                                
+                                {gameState.handOpened && (
+                                    <div style={{
+                                        fontSize: '14px',
+                                        color: '#666',
+                                        fontStyle: 'italic'
+                                    }}>
+                                        You can now open any valid set (3+ same value) or run (3+ consecutive values)
+                                    </div>
+                                )}
+                                
+                                {actionPhase === 'discard' && (
+                                    <button
+                                        onClick={handleDiscard}
+                                        disabled={selectedCards.length !== 1}
+                                        style={{
+                                            padding: '10px 20px',
+                                            fontSize: '16px',
+                                            backgroundColor: selectedCards.length === 1 ? '#4CAF50' : '#ccc',
+                                            color: 'white',
+                                            border: 'none',
+                                            borderRadius: '5px',
+                                            cursor: selectedCards.length === 1 ? 'pointer' : 'not-allowed',
+                                            transition: 'background-color 0.3s ease'
+                                        }}
+                                    >
+                                        {selectedCards.length === 1 
+                                            ? "Discard Selected Card" 
+                                            : selectedCards.length === 0 
+                                                ? "Select a Card to Discard"
+                                                : "Select Only One Card to Discard"}
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
-            </div>
 
-            <div style={{
-                width: '300px',
-                backgroundColor: '#f0f0f0',
-                padding: '15px',
-                borderRadius: '5px',
-                alignSelf: 'flex-start',
-                position: 'sticky',
-                top: '20px'
-            }}>
-                <h3 style={{ margin: '0 0 10px 0' }}>Round Rules:</h3>
                 <div style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '5px'
+                    width: '300px',
+                    backgroundColor: '#f0f0f0',
+                    padding: '15px',
+                    borderRadius: '5px',
+                    alignSelf: 'flex-start',
+                    position: 'sticky',
+                    top: '20px'
                 }}>
-                    {Object.entries(ROUND_DESCRIPTIONS).map(([round, description]) => (
-                        <div
-                            key={round}
-                            style={{
-                                padding: '5px 10px',
-                                backgroundColor: Number(round) === gameState?.currentRound ? '#4CAF50' : 'transparent',
-                                color: Number(round) === gameState?.currentRound ? 'white' : 'black',
-                                borderRadius: '3px',
-                                display: 'flex',
-                                gap: '10px'
-                            }}
-                        >
-                            <span style={{ minWidth: '25px' }}>{round}.</span>
-                            <span>{description}</span>
-                        </div>
-                    ))}
+                    <h3 style={{ margin: '0 0 10px 0' }}>Round Rules:</h3>
+                    <div style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '5px'
+                    }}>
+                        {Object.entries(ROUND_DESCRIPTIONS).map(([round, description]) => (
+                            <div
+                                key={round}
+                                style={{
+                                    padding: '5px 10px',
+                                    backgroundColor: Number(round) === gameState?.currentRound ? '#4CAF50' : 'transparent',
+                                    color: Number(round) === gameState?.currentRound ? 'white' : 'black',
+                                    borderRadius: '3px',
+                                    display: 'flex',
+                                    gap: '10px'
+                                }}
+                            >
+                                <span style={{ minWidth: '25px' }}>{round}.</span>
+                                <span>{description}</span>
+                            </div>
+                        ))}
+                    </div>
                 </div>
             </div>
         </div>

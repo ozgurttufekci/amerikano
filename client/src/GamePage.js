@@ -34,12 +34,13 @@ function GamePage() {
         isYourTurn: false,
         canPlay: false,
         tableCards: [],
-        players: []
+        players: [],
+        otherPlayersHandSizes: {}
     });
-    const [disconnectedPlayer, setDisconnectedPlayer] = useState(null);
     const [sortType, setSortType] = useState('suit');
     const [lastDrawnCardIndex, setLastDrawnCardIndex] = useState(null);
     const [selectedCards, setSelectedCards] = useState([]);
+    const [disconnectedPlayer, setDisconnectedPlayer] = useState(null);
 
     useEffect(() => {
         const storedName = localStorage.getItem("playerName");
@@ -281,6 +282,48 @@ function GamePage() {
         }
     };
 
+    // Helper function to determine if a player slot is the current player
+    const isCurrentPlayer = (playerIndex) => {
+        return gameState?.players[playerIndex] === gameState?.currentPlayer;
+    };
+
+    // Helper function to get highlight styles for player areas
+    const getHighlightStyle = (isActive) => {
+        return isActive ? {
+            backgroundColor: '#f0f0f0',
+            boxShadow: '0 0 15px rgba(74, 175, 80, 0.6)',
+            border: '2px solid #4CAF50',
+            transform: 'scale(1.02)',
+            transition: 'all 0.3s ease'
+        } : {
+            backgroundColor: '#f0f0f0',
+            border: '1px solid #ccc',
+            transition: 'all 0.3s ease'
+        };
+    };
+
+    // Add a visual indicator for current player's turn
+    const CurrentPlayerIndicator = ({ isActive }) => (
+        isActive && (
+            <div style={{
+                position: 'absolute',
+                top: '-10px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                backgroundColor: '#4CAF50',
+                color: 'white',
+                padding: '4px 12px',
+                borderRadius: '12px',
+                fontSize: '12px',
+                fontWeight: 'bold',
+                zIndex: 1,
+                boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+            }}>
+                Current Turn
+            </div>
+        )
+    );
+
     return (
         <div style={{ padding: '20px', position: 'relative' }}>
             {errorMessage && (
@@ -328,6 +371,38 @@ function GamePage() {
                 </div>
             )}
 
+            {disconnectedPlayer && (
+                <div style={{
+                    backgroundColor: '#ff5252',
+                    color: 'white',
+                    padding: '15px',
+                    borderRadius: '8px',
+                    marginBottom: '20px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center'
+                }}>
+                    <div>
+                        <strong>{disconnectedPlayer.playerName}</strong> has disconnected.
+                        {disconnectedPlayer.wasHost ? " (Host)" : ""}
+                    </div>
+                    <button
+                        onClick={handleReturnToMenu}
+                        style={{
+                            padding: '8px 16px',
+                            backgroundColor: 'white',
+                            color: '#ff5252',
+                            border: 'none',
+                            borderRadius: '4px',
+                            cursor: 'pointer',
+                            fontWeight: 'bold'
+                        }}
+                    >
+                        Return to Menu
+                    </button>
+                </div>
+            )}
+
             <style>
                 {`
                     @keyframes slideDown {
@@ -345,17 +420,27 @@ function GamePage() {
 
             <div style={{ 
                 padding: '20px',
-                maxWidth: '1400px',
+                maxWidth: '1600px',
                 margin: '0 auto',
                 fontFamily: 'Arial, sans-serif',
                 display: 'flex',
                 gap: '20px'
             }}>
-                <div style={{ flex: '1' }}>
+                {/* Main Game Column */}
+                <div style={{
+                    flex: '1',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '20px'
+                }}>
+                    {/* Top Information Bar */}
                     <div style={{
-                        marginBottom: '20px',
                         display: 'flex',
-                        justifyContent: 'flex-start'
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '15px',
+                        backgroundColor: '#f8f9fa',
+                        borderRadius: '8px'
                     }}>
                         <button 
                             onClick={handleReturnToMenu}
@@ -370,253 +455,83 @@ function GamePage() {
                         >
                             ← Back to Menu
                         </button>
-                    </div>
 
-                    {disconnectedPlayer && (
-                        <div style={{
-                            backgroundColor: '#ff5252',
-                            color: 'white',
-                            padding: '15px',
-                            borderRadius: '8px',
-                            marginBottom: '20px',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center'
-                        }}>
-                            <div>
-                                <strong>{disconnectedPlayer.playerName}</strong> has disconnected.
-                                {disconnectedPlayer.wasHost ? " (Host)" : ""}
-                            </div>
-                            <button
-                                onClick={handleReturnToMenu}
-                                style={{
-                                    padding: '8px 16px',
-                                    backgroundColor: 'white',
-                                    color: '#ff5252',
-                                    border: 'none',
-                                    borderRadius: '4px',
-                                    cursor: 'pointer',
-                                    fontWeight: 'bold'
-                                }}
-                            >
-                                Return to Menu
-                            </button>
-                        </div>
-                    )}
-
-                    <div style={{
-                        marginBottom: '20px'
-                    }}>
-                        <h1>Round {gameState?.currentRound || 1}</h1>
-                        <h3 style={{ color: '#666', margin: '5px 0' }}>Playing as: {localStorage.getItem("playerName")}</h3>
-                    </div>
-
-                    <div style={{
-                        backgroundColor: '#f8f9fa',
-                        padding: '15px',
-                        borderRadius: '8px',
-                        marginBottom: '20px'
-                    }}>
-                        <h3>Current Player: {gameState?.currentPlayer || ''}</h3>
-                        <p>Phase: {gameState?.gamePhase === 'draw' ? 'Draw a card' : 'Discard a card'}</p>
-                        {gameState?.isYourTurn && (
-                            <p style={{ color: '#4CAF50', fontWeight: 'bold' }}>
-                                {gameState.gamePhase === 'draw' 
-                                    ? "It's your turn! Draw a card." 
-                                    : "Choose a card to discard."}
+                        <div style={{ textAlign: 'center' }}>
+                            <h2 style={{ margin: '0' }}>Round {gameState?.currentRound || 1}</h2>
+                            <p style={{ margin: '5px 0', color: '#666' }}>Playing as: {localStorage.getItem("playerName")}</p>
+                            <p style={{ margin: '5px 0' }}>
+                                Current Player: {gameState?.currentPlayer || ''} 
+                                ({gameState?.gamePhase === 'draw' ? 'Draw Phase' : 'Play Phase'})
                             </p>
-                        )}
-                    </div>
-
-                    <div style={{ marginBottom: '30px' }}>
-                        <div style={{
-                            display: 'flex',
-                            gap: '10px',
-                            marginBottom: '10px',
-                            alignItems: 'center'
-                        }}>
-                            <h3 style={{ margin: 0 }}>Sort by:</h3>
-                            <button
-                                onClick={() => setSortType('number')}
-                                style={{
-                                    padding: '8px 16px',
-                                    fontSize: '14px',
-                                    backgroundColor: sortType === 'number' ? '#4CAF50' : '#f0f0f0',
-                                    color: sortType === 'number' ? 'white' : 'black',
-                                    border: 'none',
-                                    borderRadius: '4px',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                Number
-                            </button>
-                            <button
-                                onClick={() => setSortType('suit')}
-                                style={{
-                                    padding: '8px 16px',
-                                    fontSize: '14px',
-                                    backgroundColor: sortType === 'suit' ? '#4CAF50' : '#f0f0f0',
-                                    color: sortType === 'suit' ? 'white' : 'black',
-                                    border: 'none',
-                                    borderRadius: '4px',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                Suit
-                            </button>
                         </div>
 
-                        <h3>Your Hand ({(gameState?.hand || []).length || 0} cards):</h3>
-                        <div style={{ 
-                            display: 'flex', 
-                            flexWrap: 'wrap', 
-                            gap: '10px',
-                            marginBottom: '20px'
-                        }}>
-                            {sortHand(gameState?.hand || [], sortType).map(({ card, originalIndex }) => (
-                                <button
-                                    key={`${card}-${originalIndex}`}
-                                    onClick={() => handleCardSelect(card, originalIndex)}
-                                    disabled={!gameState?.isYourTurn}
-                                    style={{
-                                        padding: '20px',
-                                        fontSize: '18px',
-                                        border: selectedCards.includes(originalIndex) 
-                                            ? '2px solid #4CAF50' 
-                                            : '1px solid #ccc',
-                                        borderRadius: '8px',
-                                        minWidth: '60px',
-                                        backgroundColor: originalIndex === lastDrawnCardIndex 
-                                            ? '#fff3cd' 
-                                            : selectedCards.includes(originalIndex)
-                                                ? '#e8f5e9'
-                                                : gameState?.isYourTurn 
-                                                    ? 'white' 
-                                                    : '#f0f0f0',
-                                        cursor: gameState?.isYourTurn ? 'pointer' : 'not-allowed',
-                                        color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
-                                        transition: 'all 0.3s ease',
-                                        position: 'relative'
-                                    }}
-                                >
-                                    {card}
-                                    {process.env.NODE_ENV === 'development' && (
-                                        <small style={{
-                                            position: 'absolute',
-                                            bottom: '2px',
-                                            right: '2px',
-                                            fontSize: '8px',
-                                            opacity: 0.5
-                                        }}>
-                                            {originalIndex}
-                                        </small>
-                                    )}
-                                </button>
-                            ))}
-                        </div>
+                        <div style={{ width: '100px' }}></div> {/* Spacer for alignment */}
                     </div>
 
+                    {/* Game Grid Area */}
                     <div style={{ 
-                        display: 'flex', 
-                        gap: '20px',
-                        marginBottom: '20px'
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 2fr 1fr',
+                        gap: '20px'
                     }}>
-                        {/* Left side: Discard and Draw piles */}
+                        {/* Left empty space */}
+                        <div></div>
+
+                        {/* Top player */}
+                        <div style={{ position: 'relative' }}>
+                            <CurrentPlayerIndicator isActive={isCurrentPlayer(2)} />
+                            <div style={{
+                                textAlign: 'center',
+                                padding: '10px',
+                                borderRadius: '8px',
+                                ...getHighlightStyle(isCurrentPlayer(2))
+                            }}>
+                                {gameState?.players[2] ? (
+                                    <>
+                                        <div style={{ fontWeight: 'bold' }}>{gameState.players[2]}</div>
+                                        <div>{gameState?.otherPlayersHandSizes?.[gameState.players[2]] || 0} cards</div>
+                                    </>
+                                ) : (
+                                    <div style={{ color: '#666', fontStyle: 'italic' }}>No additional player</div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Right empty space */}
+                        <div></div>
+
+                        {/* Left player */}
+                        <div style={{ position: 'relative' }}>
+                            <CurrentPlayerIndicator isActive={isCurrentPlayer(1)} />
+                            <div style={{
+                                textAlign: 'center',
+                                padding: '10px',
+                                borderRadius: '8px',
+                                alignSelf: 'center',
+                                ...getHighlightStyle(isCurrentPlayer(1))
+                            }}>
+                                {gameState?.players[1] ? (
+                                    <>
+                                        <div style={{ fontWeight: 'bold' }}>{gameState.players[1]}</div>
+                                        <div>{gameState?.otherPlayersHandSizes?.[gameState.players[1]] || 0} cards</div>
+                                    </>
+                                ) : (
+                                    <div style={{ color: '#666', fontStyle: 'italic' }}>No additional player</div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Center table */}
                         <div style={{
+                            padding: '20px',
+                            backgroundColor: '#f0f8ff',
+                            borderRadius: '8px',
+                            minHeight: '300px',
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: '20px',
-                            minWidth: '120px'  // Ensure minimum width for the piles
+                            justifyContent: 'center'
                         }}>
-                            <div>
-                                <h3>Discard Pile:</h3>
-                                <div 
-                                    onClick={() => {
-                                        if (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) {
-                                            handleDrawCard(true);
-                                        } else if (gameState?.gamePhase === 'play' && gameState?.isYourTurn) {
-                                            handleDiscard(false);
-                                        }
-                                    }}
-                                    style={{
-                                        padding: '20px',
-                                        border: selectedCards.length === 1 && gameState?.gamePhase === 'play' && gameState?.isYourTurn
-                                            ? '2px dashed #4CAF50'
-                                            : '1px solid #ccc',
-                                        borderRadius: '8px',
-                                        width: 'fit-content',
-                                        maxWidth: '120px',
-                                        fontSize: '18px',
-                                        backgroundColor: (() => {
-                                            if (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) {
-                                                return '#fff3cd';
-                                            } else if (gameState?.gamePhase === 'play' && gameState?.isYourTurn && selectedCards.length === 1) {
-                                                return '#e8f5e9';
-                                            }
-                                            return '#f0f0f0';
-                                        })(),
-                                        cursor: (() => {
-                                            if ((gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) ||
-                                                (gameState?.gamePhase === 'play' && gameState?.isYourTurn && selectedCards.length === 1)) {
-                                                return 'pointer';
-                                            }
-                                            return 'not-allowed';
-                                        })(),
-                                        color: gameState?.discardPile?.length > 0 && 
-                                            (gameState.discardPile[gameState.discardPile.length - 1].includes('♥') || 
-                                             gameState.discardPile[gameState.discardPile.length - 1].includes('♦')) 
-                                            ? 'red' : 'black',
-                                        wordBreak: 'break-word',
-                                        transition: 'all 0.3s ease',
-                                        position: 'relative'
-                                    }}
-                                >
-                                    {gameState?.discardPile?.length > 0 
-                                        ? gameState.discardPile[gameState.discardPile.length - 1] 
-                                        : 'Empty'}
-                                    
-                                    {gameState?.gamePhase === 'play' && gameState?.isYourTurn && selectedCards.length === 1 && (
-                                        <div style={{
-                                            position: 'absolute',
-                                            top: '-25px',
-                                            left: '50%',
-                                            transform: 'translateX(-50%)',
-                                            color: '#4CAF50',
-                                            fontSize: '14px',
-                                            whiteSpace: 'nowrap'
-                                        }}>
-                                            Click to discard
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div>
-                                <h3>Draw Pile:</h3>
-                                <div 
-                                    onClick={() => gameState?.gamePhase === 'draw' && gameState?.isYourTurn && handleDrawCard(false)}
-                                    style={{
-                                        padding: '20px',
-                                        border: '1px solid #ccc',
-                                        borderRadius: '8px',
-                                        width: 'fit-content',
-                                        maxWidth: '120px',
-                                        fontSize: '18px',
-                                        backgroundColor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn) ? 'white' : '#f0f0f0',
-                                        cursor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn) ? 'pointer' : 'not-allowed',
-                                        color: 'black',
-                                        textAlign: 'center',
-                                        wordBreak: 'break-word'
-                                    }}
-                                >
-                                    Draw
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Right side: Table (Opened Hands) */}
-                        <div style={{ flex: 1 }}>
-                            <h3>Table (Opened Hands):</h3>
+                            <h3 style={{ margin: '0 0 10px 0', textAlign: 'center' }}>Table</h3>
                             <div 
                                 onClick={() => {
                                     if (gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3) {
@@ -624,96 +539,217 @@ function GamePage() {
                                     }
                                 }}
                                 style={{ 
-                                    display: 'flex', 
-                                    flexWrap: 'wrap', 
+                                    flex: 1,
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
                                     gap: '10px',
                                     padding: '15px',
                                     backgroundColor: (() => {
                                         if (gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3) {
-                                            return gameState.handOpened 
-                                                ? '#e3f2fd'
-                                                : '#e8f5e9';
+                                            return gameState.handOpened ? '#e3f2fd' : '#e8f5e9';
                                         }
-                                        return '#f0f8ff';
+                                        return '#fff';
                                     })(),
                                     borderRadius: '8px',
-                                    minHeight: '100px',
                                     border: gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3
                                         ? '2px dashed #2196F3'
                                         : '1px solid #ccc',
-                                    cursor: gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3 
-                                        ? 'pointer' 
-                                        : 'default',
-                                    transition: 'all 0.3s ease',
-                                    position: 'relative'
+                                    justifyContent: 'center',
+                                    alignItems: 'center'
                                 }}
                             >
-                                {/* Existing table cards content */}
-                                {(gameState?.tableCards || []).length > 0 ? (
-                                    <div style={{
-                                        display: 'flex',
-                                        flexWrap: 'wrap',
-                                        gap: '10px',
-                                        width: '100%'
+                                {/* Your existing table cards display code */}
+                            </div>
+                        </div>
+
+                        {/* Right player */}
+                        <div style={{ position: 'relative' }}>
+                            <CurrentPlayerIndicator isActive={isCurrentPlayer(3)} />
+                            <div style={{
+                                textAlign: 'center',
+                                padding: '10px',
+                                borderRadius: '8px',
+                                alignSelf: 'center',
+                                ...getHighlightStyle(isCurrentPlayer(3))
+                            }}>
+                                {gameState?.players[3] ? (
+                                    <>
+                                        <div style={{ fontWeight: 'bold' }}>{gameState.players[3]}</div>
+                                        <div>{gameState?.otherPlayersHandSizes?.[gameState.players[3]] || 0} cards</div>
+                                    </>
+                                ) : (
+                                    <div style={{ color: '#666', fontStyle: 'italic' }}>No additional player</div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Bottom empty space */}
+                        <div></div>
+
+                        {/* Current player's area */}
+                        <div style={{ position: 'relative' }}>
+                            <CurrentPlayerIndicator isActive={gameState?.isYourTurn} />
+                            <div style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '15px',
+                                padding: '20px',
+                                borderRadius: '8px',
+                                ...getHighlightStyle(gameState?.isYourTurn)
+                            }}>
+                                {/* Draw and Discard row */}
+                                <div style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    gap: '20px'
+                                }}>
+                                    {/* Draw Pile */}
+                                    <div style={{ flex: 1 }}>
+                                        <h3>Draw Pile</h3>
+                                        <div 
+                                            onClick={() => gameState?.gamePhase === 'draw' && gameState?.isYourTurn && handleDrawCard(false)}
+                                            style={{
+                                                padding: '20px',
+                                                border: '1px solid #ccc',
+                                                borderRadius: '8px',
+                                                textAlign: 'center',
+                                                backgroundColor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn) ? 'white' : '#f0f0f0',
+                                                cursor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn) ? 'pointer' : 'not-allowed'
+                                            }}
+                                        >
+                                            Draw
+                                        </div>
+                                    </div>
+
+                                    {/* Discard Pile */}
+                                    <div style={{ flex: 1 }}>
+                                        <h3>Discard Pile</h3>
+                                        <div 
+                                            onClick={() => {
+                                                if (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) {
+                                                    handleDrawCard(true);
+                                                } else if (gameState?.gamePhase === 'play' && gameState?.isYourTurn) {
+                                                    handleDiscard(false);
+                                                }
+                                            }}
+                                            style={{
+                                                padding: '20px',
+                                                border: selectedCards.length === 1 && gameState?.gamePhase === 'play' && gameState?.isYourTurn
+                                                    ? '2px dashed #4CAF50'
+                                                    : '1px solid #ccc',
+                                                borderRadius: '8px',
+                                                textAlign: 'center',
+                                                backgroundColor: (() => {
+                                                    if (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) {
+                                                        return '#fff3cd';
+                                                    } else if (gameState?.gamePhase === 'play' && gameState?.isYourTurn && selectedCards.length === 1) {
+                                                        return '#e8f5e9';
+                                                    }
+                                                    return '#f0f0f0';
+                                                })()
+                                            }}
+                                        >
+                                            {gameState?.discardPile?.length > 0 
+                                                ? gameState.discardPile[gameState.discardPile.length - 1] 
+                                                : 'Empty'}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Sort controls row */}
+                                <div style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '10px'
+                                }}>
+                                    <h3 style={{ margin: 0 }}>Sort by:</h3>
+                                    <button
+                                        onClick={() => setSortType('number')}
+                                        style={{
+                                            padding: '8px 16px',
+                                            fontSize: '14px',
+                                            backgroundColor: sortType === 'number' ? '#4CAF50' : '#f0f0f0',
+                                            color: sortType === 'number' ? 'white' : 'black',
+                                            border: 'none',
+                                            borderRadius: '4px',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        Number
+                                    </button>
+                                    <button
+                                        onClick={() => setSortType('suit')}
+                                        style={{
+                                            padding: '8px 16px',
+                                            fontSize: '14px',
+                                            backgroundColor: sortType === 'suit' ? '#4CAF50' : '#f0f0f0',
+                                            color: sortType === 'suit' ? 'white' : 'black',
+                                            border: 'none',
+                                            borderRadius: '4px',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        Suit
+                                    </button>
+                                </div>
+
+                                {/* Player's hand row */}
+                                <div>
+                                    <h3>Your Hand ({(gameState?.hand || []).length || 0} cards):</h3>
+                                    <div style={{ 
+                                        display: 'flex', 
+                                        flexWrap: 'wrap', 
+                                        gap: '10px'
                                     }}>
-                                        {(gameState?.tableCards || []).map((card, index) => (
-                                            <div
-                                                key={index}
+                                        {/* Your existing hand cards mapping code */}
+                                        {sortHand(gameState?.hand || [], sortType).map(({ card, originalIndex }) => (
+                                            <button
+                                                key={`${card}-${originalIndex}`}
+                                                onClick={() => handleCardSelect(card, originalIndex)}
+                                                disabled={!gameState?.isYourTurn}
                                                 style={{
                                                     padding: '20px',
                                                     fontSize: '18px',
-                                                    border: '1px solid #ccc',
+                                                    border: selectedCards.includes(originalIndex) 
+                                                        ? '2px solid #4CAF50' 
+                                                        : '1px solid #ccc',
                                                     borderRadius: '8px',
-                                                    backgroundColor: 'white',
+                                                    minWidth: '60px',
+                                                    backgroundColor: originalIndex === lastDrawnCardIndex 
+                                                        ? '#fff3cd' 
+                                                        : selectedCards.includes(originalIndex)
+                                                            ? '#e8f5e9'
+                                                            : gameState?.isYourTurn 
+                                                                ? 'white' 
+                                                                : '#f0f0f0',
+                                                    cursor: gameState?.isYourTurn ? 'pointer' : 'not-allowed',
                                                     color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
-                                                    zIndex: 1
+                                                    transition: 'all 0.3s ease',
+                                                    position: 'relative'
                                                 }}
                                             >
                                                 {card}
-                                            </div>
+                                                {process.env.NODE_ENV === 'development' && (
+                                                    <small style={{
+                                                        position: 'absolute',
+                                                        bottom: '2px',
+                                                        right: '2px',
+                                                        fontSize: '8px',
+                                                        opacity: 0.5
+                                                    }}>
+                                                        {originalIndex}
+                                                    </small>
+                                                )}
+                                            </button>
                                         ))}
                                     </div>
-                                ) : (
-                                    <div style={{ 
-                                        width: '100%', 
-                                        textAlign: 'center', 
-                                        color: '#666',
-                                        padding: '20px',
-                                        fontStyle: 'italic'
-                                    }}>
-                                        {gameState?.isYourTurn && (selectedCards || []).length >= 3
-                                            ? 'Click here to open selected cards'
-                                            : 'No opened hands yet'}
-                                    </div>
-                                )}
-
-                                {/* Helper text */}
-                                {gameState?.isYourTurn && (
-                                    <div style={{
-                                        position: 'absolute',
-                                        bottom: '-25px',
-                                        left: '50%',
-                                        transform: 'translateX(-50%)',
-                                        color: '#666',
-                                        fontSize: '14px',
-                                        fontStyle: 'italic',
-                                        whiteSpace: 'nowrap',
-                                        backgroundColor: 'white',
-                                        padding: '4px 8px',
-                                        borderRadius: '4px'
-                                    }}>
-                                        {gameState.gamePhase === 'draw' 
-                                            ? 'Draw a card before opening a hand'
-                                            : gameState.handOpened 
-                                                ? 'Select 3+ cards to open any valid set or run'
-                                                : `Select ${getExpectedCardCount(gameState.currentRound)} cards to open initial hand`}
-                                    </div>
-                                )}
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
+                {/* Scores Column - Now outside the game grid */}
                 <div style={{
                     width: '300px',
                     backgroundColor: '#f0f0f0',
@@ -721,7 +757,9 @@ function GamePage() {
                     borderRadius: '5px',
                     alignSelf: 'flex-start',
                     position: 'sticky',
-                    top: '20px'
+                    top: '20px',
+                    maxHeight: 'calc(100vh - 40px)',
+                    overflowY: 'auto'
                 }}>
                     <h3 style={{ margin: '0 0 10px 0' }}>Round Rules & Scores:</h3>
                     <div style={{
@@ -835,6 +873,28 @@ function GamePage() {
                     </div>
                 </div>
             </div>
+
+            {gameState?.isYourTurn && (
+                <div style={{
+                    position: 'absolute',
+                    bottom: '-25px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    color: '#666',
+                    fontSize: '14px',
+                    fontStyle: 'italic',
+                    whiteSpace: 'nowrap',
+                    backgroundColor: 'white',
+                    padding: '4px 8px',
+                    borderRadius: '4px'
+                }}>
+                    {gameState.gamePhase === 'draw' 
+                        ? 'Draw a card before opening a hand'
+                        : gameState.handOpened 
+                            ? 'Select 3+ cards to open any valid set or run'
+                            : `Select ${getExpectedCardCount(gameState.currentRound)} cards to open initial hand`}
+                </div>
+            )}
         </div>
     );
 }

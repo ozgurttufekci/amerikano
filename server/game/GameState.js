@@ -425,6 +425,14 @@ class GameState {
     }
 
     getGameState(playerName) {
+        // Create an object with hand sizes for all players except the current player
+        const otherPlayersHandSizes = {};
+        this.players.forEach(player => {
+            if (player !== playerName) {
+                otherPlayersHandSizes[player] = this.hands[player]?.length || 0;
+            }
+        });
+
         return {
             currentRound: this.currentRound,
             currentPlayer: this.getCurrentPlayer(),
@@ -436,7 +444,8 @@ class GameState {
             handOpened: this.openedHands.has(playerName),
             gamePhase: this.gamePhase,
             isYourTurn: this.getCurrentPlayer() === playerName,
-            players: this.players
+            players: this.players,
+            otherPlayersHandSizes
         };
     }
 }

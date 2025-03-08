@@ -322,7 +322,7 @@ function handleOpenHand(ws, data) {
     const gameSession = games.get(data.sessionId);
     if (!gameSession) return;
 
-    if (gameSession.state.gameState.validateOpenHand(data.playerName, data.selectedCards)) {
+    if (gameSession.state.validateOpenHand(data.playerName, data.selectedCards)) {
         broadcastGameState(data.sessionId);
     }
 }

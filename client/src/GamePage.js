@@ -36,6 +36,8 @@ function GamePage() {
     const [disconnectedPlayer, setDisconnectedPlayer] = useState(null);
     const [sortType, setSortType] = useState('suit');
     const [lastDrawnCardIndex, setLastDrawnCardIndex] = useState(null);
+    const [selectedCards, setSelectedCards] = useState([]);
+    const [actionPhase, setActionPhase] = useState(null);
 
     useEffect(() => {
         const storedName = localStorage.getItem("playerName");
@@ -95,24 +97,47 @@ function GamePage() {
         });
     };
 
-    const handleDiscardCard = (cardIndex) => {
-        if (!gameState.isYourTurn) {
-            alert("It's not your turn!");
-            return;
-        }
-
-        const storedName = localStorage.getItem("playerName");
-        console.log('Discarding card:', { cardIndex, playerName: storedName });
+    const handleCardSelect = (card, index) => {
+        if (!gameState.isYourTurn) return;
         
-        setLastDrawnCardIndex(null);
+        const originalIndex = gameState.hand.indexOf(card);
+        if (selectedCards.includes(originalIndex)) {
+            setSelectedCards(selectedCards.filter(i => i !== originalIndex));
+        } else {
+            setSelectedCards([...selectedCards, originalIndex]);
+        }
+    };
 
+    const handleDiscard = () => {
+        if (selectedCards.length !== 1) return;
+        
+        const storedName = localStorage.getItem("playerName");
         websocketService.send({
             type: 'discard-card',
             sessionId,
             playerName: storedName,
-            cardIndex
+            cardIndex: selectedCards[0]
         });
+        setSelectedCards([]);
     };
+
+    const handleOpenHand = () => {
+        const storedName = localStorage.getItem("playerName");
+        websocketService.send({
+            type: 'open-hand',
+            sessionId,
+            playerName: storedName,
+            selectedCards: selectedCards.map(index => gameState.hand[index])
+        });
+        setSelectedCards([]);
+        setActionPhase('discard');
+    };
+
+    useEffect(() => {
+        if (gameState.gamePhase === 'play' && gameState.isYourTurn) {
+            setActionPhase('discard');
+        }
+    }, [gameState.gamePhase, gameState.isYourTurn]);
 
     const sortHand = (cards, type) => {
         if (!cards) return [];
@@ -176,6 +201,26 @@ function GamePage() {
             gap: '20px'
         }}>
             <div style={{ flex: '1' }}>
+                <div style={{
+                    marginBottom: '20px',
+                    display: 'flex',
+                    justifyContent: 'flex-start'
+                }}>
+                    <button 
+                        onClick={() => navigate("/")}
+                        style={{
+                            padding: '8px 16px',
+                            fontSize: '14px',
+                            cursor: 'pointer',
+                            border: '1px solid #ccc',
+                            borderRadius: '4px',
+                            backgroundColor: '#f8f9fa'
+                        }}
+                    >
+                        ← Back to Menu
+                    </button>
+                </div>
+
                 {disconnectedPlayer && (
                     <div style={{
                         backgroundColor: '#ff5252',
@@ -282,18 +327,26 @@ function GamePage() {
                             return (
                                 <button
                                     key={index}
-                                    onClick={() => handleDiscardCard(originalIndex)}
-                                    disabled={!gameState.isYourTurn || gameState.gamePhase !== 'play'}
+                                    onClick={() => handleCardSelect(card, index)}
+                                    disabled={!gameState.isYourTurn}
                                     style={{
                                         padding: '20px',
                                         fontSize: '18px',
-                                        border: '1px solid #ccc',
+                                        border: selectedCards.includes(originalIndex) 
+                                            ? '2px solid #4CAF50' 
+                                            : '1px solid #ccc',
                                         borderRadius: '8px',
                                         minWidth: '60px',
-                                        backgroundColor: originalIndex === lastDrawnCardIndex ? '#fff3cd' : (gameState.isYourTurn && gameState.gamePhase === 'play') ? 'white' : '#f0f0f0',
-                                        cursor: (gameState.isYourTurn && gameState.gamePhase === 'play') ? 'pointer' : 'not-allowed',
+                                        backgroundColor: originalIndex === lastDrawnCardIndex 
+                                            ? '#fff3cd' 
+                                            : selectedCards.includes(originalIndex)
+                                                ? '#e8f5e9'
+                                                : gameState.isYourTurn 
+                                                    ? 'white' 
+                                                    : '#f0f0f0',
+                                        cursor: gameState.isYourTurn ? 'pointer' : 'not-allowed',
                                         color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
-                                        transition: 'background-color 0.3s ease'
+                                        transition: 'all 0.3s ease'
                                     }}
                                 >
                                     {card}
@@ -376,23 +429,57 @@ function GamePage() {
                     </ul>
                 </div>
 
-                {!gameState?.handOpened && (
-                    <div style={{ marginTop: '20px' }}>
-                        <button
-                            style={{
-                                padding: '10px 20px',
-                                fontSize: '16px',
-                                backgroundColor: '#2196F3',
-                                color: 'white',
-                                border: 'none',
-                                borderRadius: '5px',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            Open Hand
-                        </button>
-                    </div>
-                )}
+                <div style={{ marginBottom: '20px' }}>
+                    {gameState?.isYourTurn && (
+                        <div style={{
+                            display: 'flex',
+                            gap: '10px',
+                            alignItems: 'center'
+                        }}>
+                            {!gameState.handOpened && (
+                                <button
+                                    onClick={handleOpenHand}
+                                    disabled={selectedCards.length === 0}
+                                    style={{
+                                        padding: '10px 20px',
+                                        fontSize: '16px',
+                                        backgroundColor: selectedCards.length > 0 ? '#2196F3' : '#ccc',
+                                        color: 'white',
+                                        border: 'none',
+                                        borderRadius: '5px',
+                                        cursor: selectedCards.length > 0 ? 'pointer' : 'not-allowed',
+                                        transition: 'background-color 0.3s ease'
+                                    }}
+                                >
+                                    Open Hand ({selectedCards.length} cards selected)
+                                </button>
+                            )}
+                            
+                            {actionPhase === 'discard' && (
+                                <button
+                                    onClick={handleDiscard}
+                                    disabled={selectedCards.length !== 1}
+                                    style={{
+                                        padding: '10px 20px',
+                                        fontSize: '16px',
+                                        backgroundColor: selectedCards.length === 1 ? '#4CAF50' : '#ccc',
+                                        color: 'white',
+                                        border: 'none',
+                                        borderRadius: '5px',
+                                        cursor: selectedCards.length === 1 ? 'pointer' : 'not-allowed',
+                                        transition: 'background-color 0.3s ease'
+                                    }}
+                                >
+                                    {selectedCards.length === 1 
+                                        ? "Discard Selected Card" 
+                                        : selectedCards.length === 0 
+                                            ? "Select a Card to Discard"
+                                            : "Select Only One Card to Discard"}
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </div>
             </div>
 
             <div style={{

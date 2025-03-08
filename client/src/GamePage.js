@@ -121,8 +121,13 @@ function GamePage() {
         }
     };
 
-    const handleDiscard = () => {
-        if (selectedCards.length !== 1) return;
+    const handleDiscard = (fromButton = false) => {
+        if (selectedCards.length !== 1) {
+            if (fromButton) {
+                setErrorMessage("Select exactly one card to discard");
+            }
+            return;
+        }
         
         const storedName = localStorage.getItem("playerName");
         websocketService.send({
@@ -134,7 +139,14 @@ function GamePage() {
         setSelectedCards([]);
     };
 
-    const handleOpenHand = () => {
+    const handleOpenHand = (fromButton = false) => {
+        if (selectedCards.length < 3) {
+            if (fromButton) {
+                setErrorMessage("Select at least 3 cards to open a hand");
+            }
+            return;
+        }
+        
         const storedName = localStorage.getItem("playerName");
         websocketService.send({
             type: 'open-hand',
@@ -451,23 +463,64 @@ function GamePage() {
                             <div>
                                 <h3>Discard Pile:</h3>
                                 <div 
-                                    onClick={() => gameState?.gamePhase === 'draw' && gameState?.discardPile?.length > 0 && handleDrawCard(true)}
+                                    onClick={() => {
+                                        if (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) {
+                                            handleDrawCard(true);
+                                        } else if (gameState?.gamePhase === 'play' && gameState?.isYourTurn) {
+                                            handleDiscard(false);
+                                        }
+                                    }}
                                     style={{
                                         padding: '20px',
-                                        border: '1px solid #ccc',
+                                        border: selectedCards.length === 1 && gameState?.gamePhase === 'play' && gameState?.isYourTurn
+                                            ? '2px dashed #4CAF50'  // Green dashed border when card is selected and can be discarded
+                                            : '1px solid #ccc',
                                         borderRadius: '8px',
                                         width: 'fit-content',
-                                        maxWidth: '120px', // Limit width to force text wrapping
+                                        maxWidth: '120px',
                                         fontSize: '18px',
-                                        backgroundColor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) ? 'white' : '#f0f0f0',
-                                        cursor: (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) ? 'pointer' : 'not-allowed',
-                                        color: gameState?.discardPile?.length > 0 && (gameState.discardPile[gameState.discardPile.length - 1].includes('♥') || gameState.discardPile[gameState.discardPile.length - 1].includes('♦')) ? 'red' : 'black',
-                                        wordBreak: 'break-word' // Enable text wrapping
+                                        backgroundColor: (() => {
+                                            if (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) {
+                                                return '#fff3cd'; // Yellow highlight for drawable card
+                                            } else if (gameState?.gamePhase === 'play' && gameState?.isYourTurn && selectedCards.length === 1) {
+                                                return '#e8f5e9'; // Light green for potential discard
+                                            }
+                                            return '#f0f0f0'; // Default gray
+                                        })(),
+                                        cursor: (() => {
+                                            if ((gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) ||
+                                                (gameState?.gamePhase === 'play' && gameState?.isYourTurn && selectedCards.length === 1)) {
+                                                return 'pointer';
+                                            }
+                                            return 'not-allowed';
+                                        })(),
+                                        color: gameState?.discardPile?.length > 0 && 
+                                            (gameState.discardPile[gameState.discardPile.length - 1].includes('♥') || 
+                                             gameState.discardPile[gameState.discardPile.length - 1].includes('♦')) 
+                                            ? 'red' : 'black',
+                                        wordBreak: 'break-word',
+                                        transition: 'all 0.3s ease',
+                                        position: 'relative'
                                     }}
                                 >
                                     {gameState?.discardPile?.length > 0 
                                         ? gameState.discardPile[gameState.discardPile.length - 1] 
                                         : 'Empty'}
+                                    
+                                    {/* Add visual indicator for discard action */}
+                                    {gameState?.gamePhase === 'play' && gameState?.isYourTurn && selectedCards.length === 1 && (
+                                        <div style={{
+                                            position: 'absolute',
+                                            top: '-25px',
+                                            left: '50%',
+                                            transform: 'translateX(-50%)',
+                                            color: '#4CAF50',
+                                            fontSize: '14px',
+                                            whiteSpace: 'nowrap'
+                                        }}>
+                                            Click to discard
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
@@ -496,15 +549,60 @@ function GamePage() {
 
                         <div style={{ marginTop: '20px' }}>
                             <h3>Table (Opened Hands):</h3>
-                            <div style={{ 
-                                display: 'flex', 
-                                flexWrap: 'wrap', 
-                                gap: '10px',
-                                padding: '15px',
-                                backgroundColor: '#f0f8ff', // Light blue background
-                                borderRadius: '8px',
-                                minHeight: '100px' // Minimum height to show empty state
-                            }}>
+                            <div 
+                                onClick={() => {
+                                    if (gameState?.isYourTurn && selectedCards.length >= 3) {
+                                        handleOpenHand(false);
+                                    }
+                                }}
+                                style={{ 
+                                    display: 'flex', 
+                                    flexWrap: 'wrap', 
+                                    gap: '10px',
+                                    padding: '15px',
+                                    backgroundColor: (() => {
+                                        if (gameState?.isYourTurn && selectedCards.length >= 3) {
+                                            return gameState.handOpened 
+                                                ? '#e3f2fd' // Light blue for additional hands
+                                                : '#e8f5e9'; // Light green for initial hand
+                                        }
+                                        return '#f0f8ff'; // Default light blue
+                                    })(),
+                                    borderRadius: '8px',
+                                    minHeight: '100px',
+                                    border: gameState?.isYourTurn && selectedCards.length >= 3
+                                        ? '2px dashed #2196F3'
+                                        : '1px solid #ccc',
+                                    cursor: gameState?.isYourTurn && selectedCards.length >= 3 
+                                        ? 'pointer' 
+                                        : 'default',
+                                    transition: 'all 0.3s ease',
+                                    position: 'relative'
+                                }}
+                            >
+                                {/* Tooltip for opening hands */}
+                                {gameState?.isYourTurn && selectedCards.length >= 3 && (
+                                    <div style={{
+                                        position: 'absolute',
+                                        top: '-25px',
+                                        left: '50%',
+                                        transform: 'translateX(-50%)',
+                                        color: '#2196F3',
+                                        fontSize: '14px',
+                                        whiteSpace: 'nowrap',
+                                        backgroundColor: 'white',
+                                        padding: '4px 8px',
+                                        borderRadius: '4px',
+                                        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                                    }}>
+                                        {gameState.handOpened 
+                                            ? `Click to open additional hand (${selectedCards.length} cards)`
+                                            : `Click to open initial hand - ${ROUND_DESCRIPTIONS[gameState.currentRound]}`
+                                        }
+                                    </div>
+                                )}
+
+                                {/* Existing cards on the table */}
                                 {gameState.tableCards.length > 0 ? (
                                     gameState.tableCards.map((card, index) => (
                                         <div
@@ -516,6 +614,7 @@ function GamePage() {
                                                 borderRadius: '8px',
                                                 backgroundColor: 'white',
                                                 color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
+                                                zIndex: 1
                                             }}
                                         >
                                             {card}
@@ -526,9 +625,12 @@ function GamePage() {
                                         width: '100%', 
                                         textAlign: 'center', 
                                         color: '#666',
-                                        padding: '20px' 
+                                        padding: '20px',
+                                        fontStyle: 'italic'
                                     }}>
-                                        No opened hands yet
+                                        {gameState?.isYourTurn && selectedCards.length >= 3
+                                            ? 'Click here to open selected cards'
+                                            : 'No opened hands yet'}
                                     </div>
                                 )}
                             </div>
@@ -562,8 +664,9 @@ function GamePage() {
                                 gap: '10px',
                                 alignItems: 'center'
                             }}>
+                                {/* Optional: Keep open hand button as alternative method */}
                                 <button
-                                    onClick={handleOpenHand}
+                                    onClick={() => handleOpenHand(true)}
                                     disabled={selectedCards.length < 3}
                                     style={{
                                         padding: '10px 20px',
@@ -581,7 +684,8 @@ function GamePage() {
                                         : `Open Initial Hand - ${ROUND_DESCRIPTIONS[gameState.currentRound]} (${selectedCards.length} cards selected)`
                                     }
                                 </button>
-                                
+
+                                {/* Helper text for additional hands */}
                                 {gameState.handOpened && (
                                     <div style={{
                                         fontSize: '14px',
@@ -590,29 +694,6 @@ function GamePage() {
                                     }}>
                                         You can now open any valid set (3+ same value) or run (3+ consecutive values)
                                     </div>
-                                )}
-                                
-                                {actionPhase === 'discard' && (
-                                    <button
-                                        onClick={handleDiscard}
-                                        disabled={selectedCards.length !== 1}
-                                        style={{
-                                            padding: '10px 20px',
-                                            fontSize: '16px',
-                                            backgroundColor: selectedCards.length === 1 ? '#4CAF50' : '#ccc',
-                                            color: 'white',
-                                            border: 'none',
-                                            borderRadius: '5px',
-                                            cursor: selectedCards.length === 1 ? 'pointer' : 'not-allowed',
-                                            transition: 'background-color 0.3s ease'
-                                        }}
-                                    >
-                                        {selectedCards.length === 1 
-                                            ? "Discard Selected Card" 
-                                            : selectedCards.length === 0 
-                                                ? "Select a Card to Discard"
-                                                : "Select Only One Card to Discard"}
-                                    </button>
                                 )}
                             </div>
                         )}

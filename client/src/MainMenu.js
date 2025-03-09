@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { websocketService } from "./services/websocket";
+import ConnectionStatus from './components/ConnectionStatus';
 
 function MainMenu() {
     const navigate = useNavigate();
     const [playerName, setPlayerName] = useState("");
     const [gameId, setGameId] = useState("");
+    const [isConnected, setIsConnected] = useState(false);
 
     useEffect(() => {
         const storedName = localStorage.getItem("playerName");
@@ -13,7 +15,11 @@ function MainMenu() {
             setPlayerName(storedName);
         }
 
-        // Connect to WebSocket
+        const handleConnectionChange = (connected) => {
+            setIsConnected(connected);
+        };
+
+        websocketService.addConnectionListener(handleConnectionChange);
         websocketService.connect();
 
         // Handle messages
@@ -33,6 +39,7 @@ function MainMenu() {
         websocketService.addMessageListener(handleMessage);
 
         return () => {
+            websocketService.removeConnectionListener(handleConnectionChange);
             websocketService.removeMessageListener(handleMessage);
         };
     }, [navigate]);
@@ -65,8 +72,21 @@ function MainMenu() {
     };
 
     return (
-        <div style={{ padding: '20px' }}>
-            <h1>Amerikano</h1>
+        <div style={{
+            padding: '20px',
+            maxWidth: '600px',
+            margin: '0 auto',
+            fontFamily: 'Arial, sans-serif'
+        }}>
+            <div style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                marginBottom: '20px'
+            }}>
+                <ConnectionStatus isConnected={isConnected} />
+            </div>
+
+            <h1 style={{ textAlign: 'center', marginBottom: '30px' }}>Amerikano</h1>
             <div style={{ marginBottom: '20px' }}>
                 <input
                     type="text"

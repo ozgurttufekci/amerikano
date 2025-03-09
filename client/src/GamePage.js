@@ -22,6 +22,8 @@ function GamePage() {
     const { sessionId } = useParams();
     const navigate = useNavigate();
     const [errorMessage, setErrorMessage] = useState(null);
+    const [victoryState, setVictoryState] = useState({ show: false, winner: null });
+    const [countdown, setCountdown] = useState(5);
     const [gameState, setGameState] = useState({
         hand: [],
         discardPile: [],
@@ -41,6 +43,7 @@ function GamePage() {
     const [lastDrawnCardIndex, setLastDrawnCardIndex] = useState(null);
     const [selectedCards, setSelectedCards] = useState([]);
     const [disconnectedPlayer, setDisconnectedPlayer] = useState(null);
+    const [isConnected, setIsConnected] = useState(websocketService.getConnectionStatus());
 
     useEffect(() => {
         const storedName = localStorage.getItem("playerName");
@@ -49,6 +52,15 @@ function GamePage() {
             return;
         }
 
+        const handleConnectionChange = (connected) => {
+            console.log("Connection status changed:", connected);
+            setIsConnected(connected);
+        };
+
+        websocketService.addConnectionListener(handleConnectionChange);
+        
+        setIsConnected(websocketService.getConnectionStatus());
+        
         websocketService.connect();
 
         const handleMessage = (event) => {
@@ -66,6 +78,16 @@ function GamePage() {
                     if (data.currentPlayer !== storedName) {
                         setLastDrawnCardIndex(null);
                     }
+                    
+                    // Check if someone won (their hand is empty)
+                    const winner = Object.entries(data.otherPlayersHandSizes || {}).find(([player, cards]) => cards === 0)?.[0];
+                    if (winner || (data.hand && data.hand.length === 0)) {
+                        setVictoryState({ 
+                            show: true, 
+                            winner: winner || storedName 
+                        });
+                        setCountdown(5);
+                    }
                 }
             } catch (error) {
                 console.error("Error handling game message:", error);
@@ -74,7 +96,6 @@ function GamePage() {
 
         websocketService.addMessageListener(handleMessage);
 
-        // Fetch initial game state
         websocketService.send({
             type: "fetch-game-state",
             sessionId,
@@ -83,6 +104,7 @@ function GamePage() {
 
         return () => {
             websocketService.removeMessageListener(handleMessage);
+            websocketService.removeConnectionListener(handleConnectionChange);
         };
     }, [sessionId, navigate]);
 
@@ -94,6 +116,15 @@ function GamePage() {
             return () => clearTimeout(timer);
         }
     }, [errorMessage]);
+
+    useEffect(() => {
+        if (victoryState.show && countdown > 0) {
+            const timer = setTimeout(() => {
+                setCountdown(countdown - 1);
+            }, 1000);
+            return () => clearTimeout(timer);
+        }
+    }, [victoryState.show, countdown]);
 
     const handleDrawCard = (fromDiscard = false) => {
         if (!gameState.isYourTurn || gameState.gamePhase !== 'draw') {
@@ -153,7 +184,6 @@ function GamePage() {
             return;
         }
 
-        // Check if this would leave the player with no cards
         if (selectedCards.length === gameState.hand.length) {
             setErrorMessage("You must keep at least one card in your hand");
             return;
@@ -172,7 +202,6 @@ function GamePage() {
     const sortHand = (cards, type) => {
         if (!cards || !Array.isArray(cards)) return [];
         
-        // Create array of objects with card and original index
         const cardsWithIndices = cards.map((card, index) => ({
             card,
             originalIndex: index
@@ -192,7 +221,7 @@ function GamePage() {
         };
 
         const getSuit = (cardStr) => {
-            if (!cardStr) return '♠';  // default suit for invalid cards
+            if (!cardStr) return '♠';
             if (cardStr.startsWith('10')) return cardStr.charAt(2);
             return cardStr.charAt(1);
         };
@@ -221,18 +250,15 @@ function GamePage() {
                 });
                 break;
             default:
-                // Keep original order
                 break;
         }
         return cardsWithIndices;
     };
 
-    // Add a helper function to calculate total score
     const calculateTotalScore = (scores, playerName) => {
         return Object.values(scores[playerName] || {}).reduce((sum, score) => sum + (score || 0), 0);
     };
 
-    // Only handle beforeunload for browser/tab close
     useEffect(() => {
         const handleBeforeUnload = (e) => {
             const storedName = localStorage.getItem("playerName");
@@ -265,35 +291,33 @@ function GamePage() {
 
     const getExpectedCardCount = (round) => {
         switch (round) {
-            case 1: return 3;  // 1 set of 3
-            case 2: return 3;  // 1 run of 3
-            case 3: return 6;  // 1 set of 3 + 1 run of 3
-            case 4: return 6;  // 2 sets of 3
-            case 5: return 6;  // 2 runs of 3
-            case 6: return 4;  // 1 set of 4
-            case 7: return 4;  // 1 run of 4
-            case 8: return 8;  // 1 set of 4 + 1 run of 4
-            case 9: return 8;  // 2 sets of 4
-            case 10: return 8; // 2 runs of 4
-            case 11: return 5; // 1 run of 5
-            case 12: return 10; // 2 runs of 5
-            case 13: return 13; // Finish from hand
+            case 1: return 3;
+            case 2: return 3;
+            case 3: return 6;
+            case 4: return 6;
+            case 5: return 6;
+            case 6: return 4;
+            case 7: return 4;
+            case 8: return 8;
+            case 9: return 8;
+            case 10: return 8;
+            case 11: return 5;
+            case 12: return 10;
+            case 13: return 13;
             default: return 0;
         }
     };
 
-    // Helper function to determine if a player slot is the current player
     const isCurrentPlayer = (playerIndex) => {
         return gameState?.players[playerIndex] === gameState?.currentPlayer;
     };
 
-    // Helper function to get highlight styles for player areas
     const getHighlightStyle = (isActive) => {
         return isActive ? {
             backgroundColor: '#f0f0f0',
-            boxShadow: '0 0 15px rgba(74, 175, 80, 0.6)',
+            boxShadow: '0 0 14px rgba(74, 175, 80, 0.6)',
             border: '2px solid #4CAF50',
-            transform: 'scale(1.02)',
+            transform: 'scale(1.018)',
             transition: 'all 0.3s ease'
         } : {
             backgroundColor: '#f0f0f0',
@@ -302,19 +326,18 @@ function GamePage() {
         };
     };
 
-    // Add a visual indicator for current player's turn
     const CurrentPlayerIndicator = ({ isActive }) => (
         isActive && (
             <div style={{
                 position: 'absolute',
-                top: '-10px',
+                top: '-9px',
                 left: '50%',
                 transform: 'translateX(-50%)',
                 backgroundColor: '#4CAF50',
                 color: 'white',
-                padding: '4px 12px',
-                borderRadius: '12px',
-                fontSize: '12px',
+                padding: '4px 11px',
+                borderRadius: '11px',
+                fontSize: '11px',
                 fontWeight: 'bold',
                 zIndex: 1,
                 boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
@@ -325,29 +348,30 @@ function GamePage() {
     );
 
     return (
-        <div style={{ padding: '20px', position: 'relative' }}>
+        <div style={{ padding: '18px', position: 'relative' }}>
             {errorMessage && (
                 <div style={{
                     position: 'fixed',
-                    top: '20px',
+                    top: '18px',
                     left: '50%',
                     transform: 'translateX(-50%)',
                     zIndex: 1000,
                     backgroundColor: '#ffebee',
                     color: '#c62828',
-                    padding: '12px 20px',
+                    padding: '11px 18px',
                     borderRadius: '4px',
                     boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    minWidth: '300px',
+                    minWidth: '270px',
                     maxWidth: '80%',
                     animation: 'slideDown 0.3s ease-out'
                 }}>
                     <span style={{ 
                         flex: 1,
-                        marginRight: '12px'
+                        marginRight: '11px',
+                        fontSize: '14px'
                     }}>
                         {errorMessage}
                     </span>
@@ -358,8 +382,8 @@ function GamePage() {
                             border: 'none',
                             color: '#c62828',
                             cursor: 'pointer',
-                            fontSize: '20px',
-                            padding: '0 8px',
+                            fontSize: '18px',
+                            padding: '0 7px',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center'
@@ -375,12 +399,13 @@ function GamePage() {
                 <div style={{
                     backgroundColor: '#ff5252',
                     color: 'white',
-                    padding: '15px',
-                    borderRadius: '8px',
-                    marginBottom: '20px',
+                    padding: '14px',
+                    borderRadius: '7px',
+                    marginBottom: '18px',
                     display: 'flex',
                     justifyContent: 'space-between',
-                    alignItems: 'center'
+                    alignItems: 'center',
+                    fontSize: '14px'
                 }}>
                     <div>
                         <strong>{disconnectedPlayer.playerName}</strong> has disconnected.
@@ -389,17 +414,53 @@ function GamePage() {
                     <button
                         onClick={handleReturnToMenu}
                         style={{
-                            padding: '8px 16px',
+                            padding: '7px 14px',
                             backgroundColor: 'white',
                             color: '#ff5252',
                             border: 'none',
                             borderRadius: '4px',
                             cursor: 'pointer',
-                            fontWeight: 'bold'
+                            fontWeight: 'bold',
+                            fontSize: '13px'
                         }}
                     >
                         Return to Menu
                     </button>
+                </div>
+            )}
+
+            {victoryState.show && (
+                <div style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    zIndex: 1000
+                }}>
+                    <div style={{
+                        backgroundColor: 'white',
+                        padding: '30px',
+                        borderRadius: '10px',
+                        textAlign: 'center',
+                        animation: 'fadeIn 0.5s ease-in'
+                    }}>
+                        <h2 style={{ 
+                            margin: '0 0 20px 0',
+                            color: '#4CAF50'
+                        }}>
+                            {victoryState.winner === localStorage.getItem("playerName") 
+                                ? 'You Won!' 
+                                : `${victoryState.winner} Won!`}
+                        </h2>
+                        <p style={{ fontSize: '18px' }}>
+                            Next round starting in {countdown} seconds...
+                        </p>
+                    </div>
                 </div>
             )}
 
@@ -415,69 +476,108 @@ function GamePage() {
                             opacity: 1;
                         }
                     }
+
+                    @keyframes pulse {
+                        0% {
+                            transform: scale(1);
+                            opacity: 1;
+                        }
+                        50% {
+                            transform: scale(1.2);
+                            opacity: 0.8;
+                        }
+                        100% {
+                            transform: scale(1);
+                            opacity: 1;
+                        }
+                    }
+
+                    @keyframes fadeIn {
+                        from { opacity: 0; transform: scale(0.8); }
+                        to { opacity: 1; transform: scale(1); }
+                    }
                 `}
             </style>
 
             <div style={{ 
-                padding: '20px',
-                maxWidth: '1600px',
+                padding: '18px',
+                maxWidth: '1440px',
                 margin: '0 auto',
                 fontFamily: 'Arial, sans-serif',
                 display: 'flex',
-                gap: '20px'
+                gap: '18px'
             }}>
-                {/* Main Game Column */}
                 <div style={{
                     flex: '1',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '20px'
+                    gap: '18px'
                 }}>
-                    {/* Top Information Bar */}
                     <div style={{
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        padding: '15px',
+                        padding: '14px',
                         backgroundColor: '#f8f9fa',
-                        borderRadius: '8px'
+                        borderRadius: '7px'
                     }}>
-                        <button 
-                            onClick={handleReturnToMenu}
-                            style={{
-                                padding: '8px 16px',
-                                fontSize: '14px',
-                                cursor: 'pointer',
-                                border: '1px solid #ccc',
-                                borderRadius: '4px',
-                                backgroundColor: '#f8f9fa'
-                            }}
-                        >
-                            ← Back to Menu
-                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                            <button 
+                                onClick={handleReturnToMenu}
+                                style={{
+                                    padding: '7px 14px',
+                                    fontSize: '13px',
+                                    cursor: 'pointer',
+                                    border: '1px solid #ccc',
+                                    borderRadius: '4px',
+                                    backgroundColor: '#f8f9fa'
+                                }}
+                            >
+                                ← Back to Menu
+                            </button>
+                            
+                            <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                padding: '5px 11px',
+                                borderRadius: '14px',
+                                backgroundColor: isConnected ? '#e8f5e9' : '#ffebee',
+                                color: isConnected ? '#2e7d32' : '#c62828',
+                                fontSize: '13px',
+                                fontWeight: '500',
+                                transition: 'all 0.3s ease'
+                            }}>
+                                <div style={{
+                                    width: '7px',
+                                    height: '7px',
+                                    borderRadius: '50%',
+                                    backgroundColor: isConnected ? '#2e7d32' : '#c62828',
+                                    animation: isConnected ? 'pulse 2s infinite' : 'none'
+                                }} />
+                                {isConnected ? 'Connected' : 'Disconnected'}
+                            </div>
+                        </div>
 
                         <div style={{ textAlign: 'center' }}>
-                            <h2 style={{ margin: '0' }}>Round {gameState?.currentRound || 1}</h2>
-                            <p style={{ margin: '5px 0', color: '#666' }}>Playing as: {localStorage.getItem("playerName")}</p>
-                            <p style={{ margin: '5px 0' }}>
+                            <h2 style={{ margin: '0', fontSize: '20px' }}>Round {gameState?.currentRound || 1}</h2>
+                            <p style={{ margin: '5px 0', color: '#666', fontSize: '13px' }}>Playing as: {localStorage.getItem("playerName")}</p>
+                            <p style={{ margin: '5px 0', fontSize: '13px' }}>
                                 Current Player: {gameState?.currentPlayer || ''} 
                                 ({gameState?.gamePhase === 'draw' ? 'Draw Phase' : 'Play Phase'})
                             </p>
                         </div>
 
-                        <div style={{ width: '100px' }}></div> {/* Spacer for alignment */}
+                        <div style={{ width: '90px' }}></div>
                     </div>
 
-                    {/* Game Grid Area */}
                     <div style={{ 
                         display: 'grid',
                         gridTemplateColumns: '1fr 2fr 1fr',
-                        gap: '20px'
+                        gap: '18px'
                     }}>
-                        {/* Left empty space */}
                         <div></div>
 
-                        {/* Top player */}
                         <div style={{ position: 'relative' }}>
                             <CurrentPlayerIndicator isActive={isCurrentPlayer(2)} />
                             <div style={{
@@ -497,10 +597,8 @@ function GamePage() {
                             </div>
                         </div>
 
-                        {/* Right empty space */}
                         <div></div>
 
-                        {/* Left player */}
                         <div style={{ position: 'relative' }}>
                             <CurrentPlayerIndicator isActive={isCurrentPlayer(1)} />
                             <div style={{
@@ -521,17 +619,15 @@ function GamePage() {
                             </div>
                         </div>
 
-                        {/* Center table */}
                         <div style={{
-                            padding: '20px',
+                            padding: '18px',
                             backgroundColor: '#f0f8ff',
-                            borderRadius: '8px',
-                            minHeight: '300px',
+                            borderRadius: '7px',
+                            minHeight: '270px',
                             display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'center'
+                            flexDirection: 'column'
                         }}>
-                            <h3 style={{ margin: '0 0 10px 0', textAlign: 'center' }}>Table</h3>
+                            <h3 style={{ margin: '0 0 9px 0', textAlign: 'center', fontSize: '16px' }}>Table</h3>
                             <div 
                                 onClick={() => {
                                     if (gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3) {
@@ -541,8 +637,8 @@ function GamePage() {
                                 style={{ 
                                     flex: 1,
                                     display: 'flex',
-                                    flexWrap: 'wrap',
-                                    gap: '10px',
+                                    flexDirection: 'column',
+                                    gap: '15px',
                                     padding: '15px',
                                     backgroundColor: (() => {
                                         if (gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3) {
@@ -553,16 +649,64 @@ function GamePage() {
                                     borderRadius: '8px',
                                     border: gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3
                                         ? '2px dashed #2196F3'
-                                        : '1px solid #ccc',
-                                    justifyContent: 'center',
-                                    alignItems: 'center'
+                                        : '1px solid #ccc'
                                 }}
                             >
-                                {/* Your existing table cards display code */}
+                                {(gameState?.tableCards || []).length > 0 ? (
+                                    <div style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '15px',
+                                        width: '100%'
+                                    }}>
+                                        {gameState.tableCards.map((hand, handIndex) => (
+                                            <div 
+                                                key={`hand-${handIndex}`}
+                                                style={{
+                                                    display: 'flex',
+                                                    flexWrap: 'nowrap',
+                                                    gap: '10px',
+                                                    padding: '5px',
+                                                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                                                    borderRadius: '4px'
+                                                }}
+                                            >
+                                                {hand.map((card, cardIndex) => (
+                                                    <div
+                                                        key={`card-${handIndex}-${cardIndex}`}
+                                                        style={{
+                                                            padding: '20px',
+                                                            fontSize: '18px',
+                                                            border: '1px solid #ccc',
+                                                            borderRadius: '8px',
+                                                            backgroundColor: 'white',
+                                                            color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
+                                                            minWidth: '40px',
+                                                            textAlign: 'center'
+                                                        }}
+                                                    >
+                                                        {card}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div style={{ 
+                                        width: '100%', 
+                                        textAlign: 'center', 
+                                        color: '#666',
+                                        padding: '20px',
+                                        fontStyle: 'italic'
+                                    }}>
+                                        {gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3
+                                            ? 'Click here to open selected cards'
+                                            : 'No opened hands yet'}
+                                    </div>
+                                )}
                             </div>
                         </div>
 
-                        {/* Right player */}
                         <div style={{ position: 'relative' }}>
                             <CurrentPlayerIndicator isActive={isCurrentPlayer(3)} />
                             <div style={{
@@ -583,10 +727,8 @@ function GamePage() {
                             </div>
                         </div>
 
-                        {/* Bottom empty space */}
                         <div></div>
 
-                        {/* Current player's area */}
                         <div style={{ position: 'relative' }}>
                             <CurrentPlayerIndicator isActive={gameState?.isYourTurn} />
                             <div style={{
@@ -597,13 +739,11 @@ function GamePage() {
                                 borderRadius: '8px',
                                 ...getHighlightStyle(gameState?.isYourTurn)
                             }}>
-                                {/* Draw and Discard row */}
                                 <div style={{
                                     display: 'flex',
                                     justifyContent: 'space-between',
                                     gap: '20px'
                                 }}>
-                                    {/* Draw Pile */}
                                     <div style={{ flex: 1 }}>
                                         <h3>Draw Pile</h3>
                                         <div 
@@ -621,7 +761,6 @@ function GamePage() {
                                         </div>
                                     </div>
 
-                                    {/* Discard Pile */}
                                     <div style={{ flex: 1 }}>
                                         <h3>Discard Pile</h3>
                                         <div 
@@ -646,7 +785,19 @@ function GamePage() {
                                                         return '#e8f5e9';
                                                     }
                                                     return '#f0f0f0';
-                                                })()
+                                                })(),
+                                                cursor: (() => {
+                                                    if ((gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) ||
+                                                        (gameState?.gamePhase === 'play' && gameState?.isYourTurn && selectedCards.length === 1)) {
+                                                        return 'pointer';
+                                                    }
+                                                    return 'not-allowed';
+                                                })(),
+                                                color: (() => {
+                                                    const topCard = gameState?.discardPile?.[gameState.discardPile.length - 1];
+                                                    return topCard && (topCard.includes('♥') || topCard.includes('♦')) ? 'red' : 'black';
+                                                })(),
+                                                minWidth: '40px'
                                             }}
                                         >
                                             {gameState?.discardPile?.length > 0 
@@ -656,7 +807,6 @@ function GamePage() {
                                     </div>
                                 </div>
 
-                                {/* Sort controls row */}
                                 <div style={{
                                     display: 'flex',
                                     alignItems: 'center',
@@ -693,7 +843,6 @@ function GamePage() {
                                     </button>
                                 </div>
 
-                                {/* Player's hand row */}
                                 <div>
                                     <h3>Your Hand ({(gameState?.hand || []).length || 0} cards):</h3>
                                     <div style={{ 
@@ -701,7 +850,6 @@ function GamePage() {
                                         flexWrap: 'wrap', 
                                         gap: '10px'
                                     }}>
-                                        {/* Your existing hand cards mapping code */}
                                         {sortHand(gameState?.hand || [], sortType).map(({ card, originalIndex }) => (
                                             <button
                                                 key={`${card}-${originalIndex}`}
@@ -744,30 +892,48 @@ function GamePage() {
                                         ))}
                                     </div>
                                 </div>
-                            </div>
+                                {gameState?.isYourTurn && (
+                                <div style={{
+                                    position: 'absolute',
+                                    bottom: '-23px',
+                                    left: '50%',
+                                    transform: 'translateX(-50%)',
+                                    color: '#666',
+                                    fontSize: '13px',
+                                    fontStyle: 'italic',
+                                    whiteSpace: 'nowrap',
+                                    backgroundColor: 'white',
+                                    padding: '4px 7px',
+                                    borderRadius: '4px'
+                                }}>
+                                    {gameState.gamePhase === 'draw' 
+                                        ? 'Draw a card before opening a hand'
+                                        : gameState.handOpened 
+                                            ? 'Select 3+ cards to open any valid set or run'
+                                            : `Select ${getExpectedCardCount(gameState.currentRound)} cards to open initial hand`}
+                                </div>)}                     
+                            </div>                           
                         </div>
                     </div>
                 </div>
 
-                {/* Scores Column - Now outside the game grid */}
                 <div style={{
-                    width: '300px',
+                    width: '270px',
                     backgroundColor: '#f0f0f0',
-                    padding: '15px',
+                    padding: '14px',
                     borderRadius: '5px',
                     alignSelf: 'flex-start',
                     position: 'sticky',
-                    top: '20px',
-                    maxHeight: 'calc(100vh - 40px)',
+                    top: '18px',
+                    maxHeight: 'calc(90vh - 36px)',
                     overflowY: 'auto'
                 }}>
-                    <h3 style={{ margin: '0 0 10px 0' }}>Round Rules & Scores:</h3>
+                    <h3 style={{ margin: '0 0 9px 0', fontSize: '16px' }}>Round Rules & Scores:</h3>
                     <div style={{
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '5px'
                     }}>
-                        {/* Add player names as column headers */}
                         <div style={{
                             padding: '5px 10px',
                             borderBottom: '2px solid #dee2e6',
@@ -799,7 +965,6 @@ function GamePage() {
                             </div>
                         </div>
 
-                        {/* Existing round scores */}
                         {Object.entries(ROUND_DESCRIPTIONS || {}).map(([round, description]) => (
                             <div
                                 key={round}
@@ -837,7 +1002,6 @@ function GamePage() {
                             </div>
                         ))}
 
-                        {/* Total row */}
                         <div
                             style={{
                                 padding: '5px 10px',
@@ -873,28 +1037,6 @@ function GamePage() {
                     </div>
                 </div>
             </div>
-
-            {gameState?.isYourTurn && (
-                <div style={{
-                    position: 'absolute',
-                    bottom: '-25px',
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    color: '#666',
-                    fontSize: '14px',
-                    fontStyle: 'italic',
-                    whiteSpace: 'nowrap',
-                    backgroundColor: 'white',
-                    padding: '4px 8px',
-                    borderRadius: '4px'
-                }}>
-                    {gameState.gamePhase === 'draw' 
-                        ? 'Draw a card before opening a hand'
-                        : gameState.handOpened 
-                            ? 'Select 3+ cards to open any valid set or run'
-                            : `Select ${getExpectedCardCount(gameState.currentRound)} cards to open initial hand`}
-                </div>
-            )}
         </div>
     );
 }

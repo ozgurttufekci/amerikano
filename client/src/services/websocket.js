@@ -1,61 +1,60 @@
 class WebSocketService {
     constructor() {
-        this.ws = null;
+        this.socket = null;
         this.reconnectAttempts = 0;
         this.maxReconnectAttempts = 5;
         this.messageListeners = new Set();
+        this.connectionListeners = new Set();
         this.debug = true; // Enable debug mode
+        this.isConnected = false;
     }
 
     connect() {
-        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            this.log("WebSocket already connected");
-            return this.ws;
-        }
+        if (!this.socket || this.socket.readyState === WebSocket.CLOSED) {
+            this.log("Creating new WebSocket connection...");
+            this.socket = new WebSocket('ws://localhost:8080');
+            
+            this.socket.onopen = () => {
+                this.log("WebSocket connection OPENED");
+                this.reconnectAttempts = 0;
+                this.isConnected = true;
+                this.connectionListeners.forEach(listener => listener(true));
+            };
 
-        this.log("Creating new WebSocket connection...");
-        this.ws = new WebSocket("ws://localhost:8080");
+            this.socket.onclose = () => {
+                this.log("WebSocket connection CLOSED");
+                this.isConnected = false;
+                this.connectionListeners.forEach(listener => listener(false));
+            };
 
-        this.ws.onopen = () => {
-            this.log("WebSocket connection OPENED");
-            document.title = "Connected"; // Visual indicator
-            this.reconnectAttempts = 0;
-        };
-
-        this.ws.onmessage = (event) => {
-            this.log("RAW MESSAGE RECEIVED:", event.data);
-            try {
-                const parsed = JSON.parse(event.data);
-                this.log("PARSED MESSAGE:", parsed);
-                
-                // Alert for debugging
-                if (this.debug) {
-                    console.log("%c WebSocket Message Received", "background: #222; color: #bada55", parsed);
-                }
-
-                this.messageListeners.forEach(listener => {
-                    try {
-                        listener(event);
-                    } catch (error) {
-                        console.error("Listener error:", error);
+            this.socket.onmessage = (event) => {
+                this.log("RAW MESSAGE RECEIVED:", event.data);
+                try {
+                    const parsed = JSON.parse(event.data);
+                    this.log("PARSED MESSAGE:", parsed);
+                    
+                    // Alert for debugging
+                    if (this.debug) {
+                        console.log("%c WebSocket Message Received", "background: #222; color: #bada55", parsed);
                     }
-                });
-            } catch (error) {
-                console.error("Parse error:", error);
-            }
-        };
 
-        this.ws.onclose = () => {
-            this.log("WebSocket connection CLOSED");
-            document.title = "Disconnected"; // Visual indicator
-        };
+                    this.messageListeners.forEach(listener => {
+                        try {
+                            listener(event);
+                        } catch (error) {
+                            console.error("Listener error:", error);
+                        }
+                    });
+                } catch (error) {
+                    console.error("Parse error:", error);
+                }
+            };
 
-        this.ws.onerror = (error) => {
-            this.log("WebSocket ERROR:", error);
-            document.title = "Error"; // Visual indicator
-        };
-
-        return this.ws;
+            this.socket.onerror = (error) => {
+                this.log("WebSocket ERROR:", error);
+                document.title = "Error"; // Visual indicator
+            };
+        }
     }
 
     log(...args) {
@@ -66,29 +65,41 @@ class WebSocketService {
 
     send(message) {
         console.log("WebSocket attempting to send message:", message); // Debug log
-        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        if (this.socket && this.socket.readyState === WebSocket.OPEN) {
             try {
                 const messageString = JSON.stringify(message);
-                this.ws.send(messageString);
+                this.socket.send(messageString);
                 console.log("WebSocket message sent successfully:", messageString); // Debug log
             } catch (error) {
                 console.error("Error sending WebSocket message:", error);
             }
         } else {
-            console.error("WebSocket not connected. Ready state:", this.ws?.readyState);
+            console.error("WebSocket not connected. Ready state:", this.socket?.readyState);
         }
     }
 
-    addMessageListener(callback) {
+    addMessageListener(listener) {
         this.log("Adding message listener");
-        this.messageListeners.add(callback);
+        this.messageListeners.add(listener);
         this.log("Current listener count:", this.messageListeners.size);
     }
 
-    removeMessageListener(callback) {
+    removeMessageListener(listener) {
         this.log("Removing message listener");
-        this.messageListeners.delete(callback);
+        this.messageListeners.delete(listener);
         this.log("Current listener count:", this.messageListeners.size);
+    }
+
+    addConnectionListener(listener) {
+        this.connectionListeners.add(listener);
+    }
+
+    removeConnectionListener(listener) {
+        this.connectionListeners.delete(listener);
+    }
+
+    getConnectionStatus() {
+        return this.isConnected;
     }
 }
 

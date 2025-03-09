@@ -11,7 +11,7 @@ class GameState {
         this.hands = {};
         this.openedHands = new Set();
         this.gamePhase = "draw"; // draw, play, discard
-        this.tableCards = {}; // Add this to track opened cards for each player
+        this.tableCards = []; // Initialize as empty array instead of object
         this.initializeGame();
     }
 
@@ -114,7 +114,6 @@ class GameState {
     }
 
     validateOpenHand(playerName, selectedCards) {
-        // Check if player has drawn a card this turn
         if (this.gamePhase === 'draw') {
             return {
                 success: false,
@@ -138,11 +137,8 @@ class GameState {
             // Player has already opened their hand, validate additional hand
             const validationResult = this.validateAdditionalHand(selectedCards);
             if (validationResult.success) {
-                // Add the additional hand to the table
-                if (!Array.isArray(this.tableCards[playerName])) {
-                    this.tableCards[playerName] = [];
-                }
-                this.tableCards[playerName] = [...this.tableCards[playerName], ...selectedCards];
+                // Add the additional hand as a new array in tableCards
+                this.tableCards.push([...selectedCards]);
                 
                 // Remove the cards from the player's hand
                 this.hands[playerName] = this.hands[playerName].filter(
@@ -172,7 +168,8 @@ class GameState {
 
         if (rule.validate(selectedCards)) {
             this.openedHands.add(playerName);
-            this.tableCards[playerName] = selectedCards;
+            // Add the initial hand as a new array in tableCards
+            this.tableCards.push([...selectedCards]);
             this.hands[playerName] = this.hands[playerName].filter(
                 card => !selectedCards.includes(card)
             );
@@ -183,7 +180,7 @@ class GameState {
 
         return {
             success: false,
-            message: `Selected cards do not form a valid ${rule.description}. Remember: sets require same value but different suits.`
+            message: `Selected cards do not form a valid ${rule.description}`
         };
     }
 
@@ -232,32 +229,54 @@ class GameState {
         return uniqueSuits.size === cards.length;
     }
 
-    // Helper method to check if cards form a valid run
     isValidRun(cards) {
-        // All cards must be of the same suit
-        const suits = cards.map(card => card.startsWith('10') ? card.charAt(2) : card.charAt(1));
+        const suits = cards.map(card => {
+            return card.startsWith('10') ? card.charAt(2) : card.charAt(1);
+        });
         if (!suits.every(s => s === suits[0])) {
             return false;
         }
-
-        // Values must be consecutive
-        const values = cards.map(card => {
-            const value = card.charAt(0);
-            if (value === 'A') return 1;
-            if (value === 'J') return 11;
-            if (value === 'Q') return 12;
-            if (value === 'K') return 13;
-            return card.startsWith('10') ? 10 : parseInt(value);
-        }).sort((a, b) => a - b);
-
-        for (let i = 1; i < values.length; i++) {
-            if (values[i] !== values[i-1] + 1) {
-                return false;
-            }
+    
+        function getValues(cards, aceIsHigh = false) {
+            return cards.map(card => {
+                let valueStr = card.charAt(0);
+                
+                if (card.startsWith('10')) {
+                    return 10;
+                }
+    
+                switch (valueStr) {
+                    case 'A': return aceIsHigh ? 14 : 1;
+                    case 'J': return 11;
+                    case 'Q': return 12;
+                    case 'K': return 13;
+                    default:
+                        return parseInt(valueStr, 10);
+                }
+            }).sort((a, b) => a - b);
         }
-
-        return true;
+    
+        function isConsecutive(values) {
+            for (let i = 1; i < values.length; i++) {
+                if (values[i] !== values[i - 1] + 1) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    
+        let valuesLow = getValues(cards, false); 
+        if (isConsecutive(valuesLow)) {
+            return true;
+        }
+    
+        let valuesHigh = getValues(cards, true);
+        if (isConsecutive(valuesHigh)) {
+            return true;
+        }
+        return false;
     }
+    
 
     // Helper method to determine the expected number of cards for each round
     getExpectedCardCount(round) {
@@ -290,7 +309,7 @@ class GameState {
 
         this.currentRound++;
         if (this.currentRound <= 13) {
-            this.tableCards = {};
+            this.tableCards = []; // Reset to empty array
             this.openedHands.clear();
             this.initializeGame();
         }
@@ -440,7 +459,7 @@ class GameState {
             discardPile: this.discardPile,
             scores: this.scores,
             roundRules: GameState.ROUND_RULES[this.currentRound].description,
-            tableCards: Object.values(this.tableCards).flat(),
+            tableCards: this.tableCards, // Now sends array of arrays directly
             handOpened: this.openedHands.has(playerName),
             gamePhase: this.gamePhase,
             isYourTurn: this.getCurrentPlayer() === playerName,

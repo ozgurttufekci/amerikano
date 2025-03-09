@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { websocketService } from "./services/websocket";
+import ConnectionStatus from './components/ConnectionStatus';
 
 function LobbyPage() {
     const { sessionId } = useParams();
@@ -8,6 +9,7 @@ function LobbyPage() {
     const [players, setPlayers] = useState([]);
     const [hostName, setHostName] = useState("");
     const [isHost, setIsHost] = useState(false);
+    const [isConnected, setIsConnected] = useState(websocketService.getConnectionStatus());
 
     useEffect(() => {
         const storedName = localStorage.getItem("playerName");
@@ -16,6 +18,11 @@ function LobbyPage() {
             return;
         }
 
+        const handleConnectionChange = (connected) => {
+            setIsConnected(connected);
+        };
+
+        websocketService.addConnectionListener(handleConnectionChange);
         websocketService.connect();
 
         const handleMessage = (event) => {
@@ -47,6 +54,7 @@ function LobbyPage() {
 
         return () => {
             websocketService.removeMessageListener(handleMessage);
+            websocketService.removeConnectionListener(handleConnectionChange);
         };
     }, [sessionId, navigate]);
 
@@ -62,22 +70,22 @@ function LobbyPage() {
 
     return (
         <div style={{
-            maxWidth: '800px',
+            padding: '18px',
+            maxWidth: '720px',
             margin: '0 auto',
-            padding: '20px',
             fontFamily: 'Arial, sans-serif'
         }}>
             <div style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: '30px'
+                marginBottom: '27px'
             }}>
                 <button 
                     onClick={() => navigate("/")}
                     style={{
-                        padding: '8px 16px',
-                        fontSize: '14px',
+                        padding: '7px 14px',
+                        fontSize: '13px',
                         cursor: 'pointer',
                         border: '1px solid #ccc',
                         borderRadius: '4px',
@@ -86,39 +94,64 @@ function LobbyPage() {
                 >
                     ← Back to Menu
                 </button>
-                <div>
-                    <h3 style={{ margin: '0' }}>Game ID: <span style={{ color: '#666' }}>{sessionId}</span></h3>
-                </div>
+                <ConnectionStatus isConnected={isConnected} />
             </div>
 
             <div style={{
                 backgroundColor: '#fff',
-                borderRadius: '8px',
-                padding: '20px',
+                borderRadius: '7px',
+                padding: '18px',
                 boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                marginBottom: '20px'
+                marginBottom: '18px'
             }}>
-                <h1 style={{ 
-                    textAlign: 'center',
-                    marginBottom: '20px',
-                    color: '#333'
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '18px',
+                    marginBottom: '18px'
                 }}>
-                    Amerikano Lobby
-                </h1>
+                    <h1 style={{ 
+                        margin: 0,
+                        color: '#333',
+                        fontSize: '27px'
+                    }}>
+                        Amerikano Lobby
+                    </h1>
+                    <div style={{
+                        padding: '7px 11px',
+                        backgroundColor: '#f8f9fa',
+                        borderRadius: '4px',
+                        fontSize: '13px',
+                        color: '#666'
+                    }}>
+                        Game ID: {sessionId}
+                    </div>
+                </div>
 
                 <div style={{
                     backgroundColor: '#f8f9fa',
-                    padding: '15px',
-                    borderRadius: '6px',
-                    marginBottom: '20px'
+                    padding: '14px',
+                    borderRadius: '5px',
+                    marginBottom: '18px'
                 }}>
-                    <h3 style={{ margin: '0 0 10px 0' }}>Host: {hostName}</h3>
-                    <h3 style={{ margin: '0' }}>Players ({players.length}/4):</h3>
+                    <h3 style={{ 
+                        margin: '0 0 9px 0',
+                        fontSize: '16px'
+                    }}>Host: {hostName}</h3>
+                    <h3 style={{ 
+                        margin: '0',
+                        fontSize: '16px'
+                    }}>Players ({players.length}/4):</h3>
                 </div>
 
                 <div style={{ marginBottom: '30px' }}>
                     {players.length === 0 ? (
-                        <p style={{ textAlign: 'center', color: '#666' }}>
+                        <p style={{ 
+                            textAlign: 'center', 
+                            color: '#666',
+                            fontSize: '14px'
+                        }}>
                             Waiting for players to join...
                         </p>
                     ) : (
@@ -129,21 +162,24 @@ function LobbyPage() {
                         }}>
                             {players.map((player, index) => (
                                 <li key={index} style={{
-                                    padding: '12px 15px',
-                                    margin: '8px 0',
+                                    padding: '11px 14px',
+                                    margin: '7px 0',
                                     backgroundColor: player === hostName ? '#e3f2fd' : '#f8f9fa',
-                                    borderRadius: '6px',
+                                    borderRadius: '5px',
                                     display: 'flex',
                                     justifyContent: 'space-between',
                                     alignItems: 'center'
                                 }}>
-                                    <span style={{ fontWeight: '500' }}>{player}</span>
+                                    <span style={{ 
+                                        fontWeight: '500',
+                                        fontSize: '14px'
+                                    }}>{player}</span>
                                     {player === hostName && (
                                         <span style={{
-                                            fontSize: '14px',
+                                            fontSize: '13px',
                                             color: '#1976d2',
                                             backgroundColor: '#e3f2fd',
-                                            padding: '4px 8px',
+                                            padding: '4px 7px',
                                             borderRadius: '4px'
                                         }}>
                                             Host
@@ -156,17 +192,17 @@ function LobbyPage() {
                 </div>
 
                 {isHost && (
-                    <div style={{ textAlign: 'center' }}>
+                    <div style={{ textAlign: 'center', marginTop: '18px' }}>
                         <button
                             onClick={startGame}
                             disabled={players.length < 2}
                             style={{
-                                padding: '12px 24px',
-                                fontSize: '16px',
+                                padding: '11px 22px',
+                                fontSize: '14px',
                                 backgroundColor: players.length >= 2 ? '#4CAF50' : '#cccccc',
                                 color: 'white',
                                 border: 'none',
-                                borderRadius: '6px',
+                                borderRadius: '5px',
                                 cursor: players.length >= 2 ? 'pointer' : 'not-allowed',
                                 transition: 'background-color 0.3s'
                             }}

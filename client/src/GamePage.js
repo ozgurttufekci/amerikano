@@ -66,6 +66,7 @@ function GamePage() {
         const handleMessage = (event) => {
             try {
                 const data = JSON.parse(event.data);
+                const storedName = localStorage.getItem("playerName");
                 console.log("Received game message:", data);
                 
                 if (data.type === 'error') {
@@ -73,20 +74,22 @@ function GamePage() {
                     setSelectedCards([]);
                 } else if (data.type === 'player-disconnected') {
                     setDisconnectedPlayer(data);
+                } else if (data.type === 'round-complete') {
+                    setVictoryState({ 
+                        show: true, 
+                        winner: data.winner
+                    });
+                    setCountdown(5);
+                    setGameState(prevState => ({
+                        ...prevState,
+                        scores: data.scores,
+                        currentRound: data.currentRound
+                    }));
                 } else {
                     setGameState(data);
+                    
                     if (data.currentPlayer !== storedName) {
                         setLastDrawnCardIndex(null);
-                    }
-                    
-                    // Check if someone won (their hand is empty)
-                    const winner = Object.entries(data.otherPlayersHandSizes || {}).find(([player, cards]) => cards === 0)?.[0];
-                    if (winner || (data.hand && data.hand.length === 0)) {
-                        setVictoryState({ 
-                            show: true, 
-                            winner: winner || storedName 
-                        });
-                        setCountdown(5);
                     }
                 }
             } catch (error) {
@@ -123,6 +126,9 @@ function GamePage() {
                 setCountdown(countdown - 1);
             }, 1000);
             return () => clearTimeout(timer);
+        } else if (countdown === 0) {
+            setVictoryState({ show: false, winner: null });
+            setCountdown(5);
         }
     }, [victoryState.show, countdown]);
 
@@ -171,21 +177,26 @@ function GamePage() {
         setSelectedCards([]);
     };
 
-    const handleOpenHand = (fromButton = false) => {
+    const handleOpenHand = (targetHandIndex = null) => {
         if (gameState.gamePhase === 'draw') {
             setErrorMessage("You must draw a card before opening a hand");
             return;
         }
 
-        if (selectedCards.length < 3) {
-            if (fromButton) {
+        if (targetHandIndex === null) {
+            if (selectedCards.length < 3) {
                 setErrorMessage("Select at least 3 cards to open a hand");
+                return;
             }
-            return;
         }
 
         if (selectedCards.length === gameState.hand.length) {
             setErrorMessage("You must keep at least one card in your hand");
+            return;
+        }
+
+        if (!gameState.handOpened && targetHandIndex !== null) {
+            setErrorMessage("You must open your initial hand before adding to other hands");
             return;
         }
         
@@ -194,7 +205,8 @@ function GamePage() {
             type: 'open-hand',
             sessionId,
             playerName: storedName,
-            selectedCards: selectedCards.map(index => gameState.hand[index])
+            selectedCards: selectedCards.map(index => gameState.hand[index]),
+            ...(targetHandIndex !== null && { targetHandIndex })
         });
         setSelectedCards([]);
     };
@@ -308,10 +320,6 @@ function GamePage() {
         }
     };
 
-    const isCurrentPlayer = (playerIndex) => {
-        return gameState?.players[playerIndex] === gameState?.currentPlayer;
-    };
-
     const getHighlightStyle = (isActive) => {
         return isActive ? {
             backgroundColor: '#f0f0f0',
@@ -346,6 +354,47 @@ function GamePage() {
             </div>
         )
     );
+
+    const getRotatedPositions = () => {
+        const storedName = localStorage.getItem("playerName");
+        const playerIndex = gameState.players.indexOf(storedName);
+        if (playerIndex === -1) return [];
+        
+        const rotated = [...gameState.players.slice(playerIndex + 1), 
+                        ...gameState.players.slice(0, playerIndex)];
+        
+        rotated.push(storedName);
+        
+        while (rotated.length < 4) {
+            rotated.unshift(null);
+        }
+        
+        return rotated;
+    };
+
+    // Helper function to determine if we can add cards to hands
+    const canAddToHands = () => {
+        return gameState?.isYourTurn && 
+               gameState?.gamePhase !== 'draw' && 
+               gameState.handOpened &&
+               selectedCards.length > 0;
+    };
+
+    // Helper function to determine if we can open initial hand
+    const canOpenInitialHand = () => {
+        return gameState?.isYourTurn && 
+               gameState?.gamePhase !== 'draw' && 
+               !gameState.handOpened &&
+               (selectedCards || []).length === getExpectedCardCount(gameState.currentRound);
+    };
+
+    // Helper function to determine if we can open new hand
+    const canOpenNewHand = () => {
+        return gameState?.isYourTurn && 
+               gameState?.gamePhase !== 'draw' && 
+               gameState.handOpened &&
+               (selectedCards || []).length >= 3;
+    };
 
     return (
         <div style={{ padding: '18px', position: 'relative' }}>
@@ -440,24 +489,31 @@ function GamePage() {
                     display: 'flex',
                     justifyContent: 'center',
                     alignItems: 'center',
-                    zIndex: 1000
+                    zIndex: 1000,
+                    animation: 'fadeIn 0.3s ease-in'
                 }}>
                     <div style={{
                         backgroundColor: 'white',
                         padding: '30px',
                         borderRadius: '10px',
                         textAlign: 'center',
-                        animation: 'fadeIn 0.5s ease-in'
+                        boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
+                        animation: 'scaleIn 0.3s ease-out'
                     }}>
                         <h2 style={{ 
                             margin: '0 0 20px 0',
-                            color: '#4CAF50'
+                            color: '#4CAF50',
+                            fontSize: '24px'
                         }}>
                             {victoryState.winner === localStorage.getItem("playerName") 
-                                ? 'You Won!' 
-                                : `${victoryState.winner} Won!`}
+                                ? '🎉 You Won! 🎉' 
+                                : `🎉 ${victoryState.winner} Won! 🎉`}
                         </h2>
-                        <p style={{ fontSize: '18px' }}>
+                        <p style={{ 
+                            fontSize: '18px',
+                            color: '#666',
+                            margin: '0'
+                        }}>
                             Next round starting in {countdown} seconds...
                         </p>
                     </div>
@@ -493,8 +549,13 @@ function GamePage() {
                     }
 
                     @keyframes fadeIn {
-                        from { opacity: 0; transform: scale(0.8); }
-                        to { opacity: 1; transform: scale(1); }
+                        from { opacity: 0; }
+                        to { opacity: 1; }
+                    }
+
+                    @keyframes scaleIn {
+                        from { transform: scale(0.8); opacity: 0; }
+                        to { transform: scale(1); opacity: 1; }
                     }
                 `}
             </style>
@@ -579,20 +640,22 @@ function GamePage() {
                         <div></div>
 
                         <div style={{ position: 'relative' }}>
-                            <CurrentPlayerIndicator isActive={isCurrentPlayer(2)} />
+                            <CurrentPlayerIndicator 
+                                isActive={getRotatedPositions()[0] && getRotatedPositions()[0] === gameState.currentPlayer} 
+                            />
                             <div style={{
                                 textAlign: 'center',
                                 padding: '10px',
                                 borderRadius: '8px',
-                                ...getHighlightStyle(isCurrentPlayer(2))
+                                ...getHighlightStyle(getRotatedPositions()[0] && getRotatedPositions()[0] === gameState.currentPlayer)
                             }}>
-                                {gameState?.players[2] ? (
+                                {getRotatedPositions()[0] ? (
                                     <>
-                                        <div style={{ fontWeight: 'bold' }}>{gameState.players[2]}</div>
-                                        <div>{gameState?.otherPlayersHandSizes?.[gameState.players[2]] || 0} cards</div>
+                                        <div style={{ fontWeight: 'bold' }}>{getRotatedPositions()[0]}</div>
+                                        <div>{gameState?.otherPlayersHandSizes?.[getRotatedPositions()[0]] || 0} cards</div>
                                     </>
                                 ) : (
-                                    <div style={{ color: '#666', fontStyle: 'italic' }}>No additional player</div>
+                                    <div style={{ color: '#666', fontStyle: 'italic' }}>No player</div>
                                 )}
                             </div>
                         </div>
@@ -600,21 +663,22 @@ function GamePage() {
                         <div></div>
 
                         <div style={{ position: 'relative' }}>
-                            <CurrentPlayerIndicator isActive={isCurrentPlayer(1)} />
+                            <CurrentPlayerIndicator 
+                                isActive={getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer} 
+                            />
                             <div style={{
                                 textAlign: 'center',
                                 padding: '10px',
                                 borderRadius: '8px',
-                                alignSelf: 'center',
-                                ...getHighlightStyle(isCurrentPlayer(1))
+                                ...getHighlightStyle(getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer)
                             }}>
-                                {gameState?.players[1] ? (
+                                {getRotatedPositions()[1] ? (
                                     <>
-                                        <div style={{ fontWeight: 'bold' }}>{gameState.players[1]}</div>
-                                        <div>{gameState?.otherPlayersHandSizes?.[gameState.players[1]] || 0} cards</div>
+                                        <div style={{ fontWeight: 'bold' }}>{getRotatedPositions()[1]}</div>
+                                        <div>{gameState?.otherPlayersHandSizes?.[getRotatedPositions()[1]] || 0} cards</div>
                                     </>
                                 ) : (
-                                    <div style={{ color: '#666', fontStyle: 'italic' }}>No additional player</div>
+                                    <div style={{ color: '#666', fontStyle: 'italic' }}>No player</div>
                                 )}
                             </div>
                         </div>
@@ -630,8 +694,8 @@ function GamePage() {
                             <h3 style={{ margin: '0 0 9px 0', textAlign: 'center', fontSize: '16px' }}>Table</h3>
                             <div 
                                 onClick={() => {
-                                    if (gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3) {
-                                        handleOpenHand(false);
+                                    if (canOpenInitialHand() || canOpenNewHand()) {
+                                        handleOpenHand();
                                     }
                                 }}
                                 style={{ 
@@ -641,15 +705,20 @@ function GamePage() {
                                     gap: '15px',
                                     padding: '15px',
                                     backgroundColor: (() => {
-                                        if (gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3) {
-                                            return gameState.handOpened ? '#e3f2fd' : '#e8f5e9';
-                                        }
+                                        if (selectedCards.length === 0) return '#fff';
+                                        if (canOpenInitialHand()) return '#e8f5e9'; // Light green for initial hand
+                                        if (canOpenNewHand()) return '#e3f2fd'; // Light blue for new hand
                                         return '#fff';
                                     })(),
                                     borderRadius: '8px',
-                                    border: gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3
-                                        ? '2px dashed #2196F3'
-                                        : '1px solid #ccc'
+                                    border: (() => {
+                                        if (selectedCards.length === 0) return '1px solid #ccc';
+                                        if (canOpenInitialHand()) return '2px dashed #4CAF50'; // Green for initial hand
+                                        if (canOpenNewHand()) return '2px dashed #2196F3'; // Blue for new hand
+                                        return '1px solid #ccc';
+                                    })(),
+                                    cursor: (canOpenInitialHand() || canOpenNewHand()) ? 'pointer' : 'default',
+                                    transition: 'all 0.2s ease'
                                 }}
                             >
                                 {(gameState?.tableCards || []).length > 0 ? (
@@ -662,15 +731,59 @@ function GamePage() {
                                         {gameState.tableCards.map((hand, handIndex) => (
                                             <div 
                                                 key={`hand-${handIndex}`}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    if (canAddToHands()) {
+                                                        handleOpenHand(handIndex);
+                                                    }
+                                                }}
                                                 style={{
                                                     display: 'flex',
                                                     flexWrap: 'nowrap',
                                                     gap: '10px',
                                                     padding: '5px',
-                                                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                                                    borderRadius: '4px'
+                                                    backgroundColor: (() => {
+                                                        if (selectedCards.length === 0) return 'rgba(255, 255, 255, 0.5)';
+                                                        if (canAddToHands()) return '#e3f2fd'; // Light blue when can add
+                                                        return 'rgba(255, 255, 255, 0.5)';
+                                                    })(),
+                                                    borderRadius: '4px',
+                                                    border: (() => {
+                                                        if (selectedCards.length === 0) return '1px solid transparent';
+                                                        if (canAddToHands()) return '2px dashed #2196F3';
+                                                        return '1px solid transparent';
+                                                    })(),
+                                                    cursor: canAddToHands() ? 'pointer' : 'default',
+                                                    transition: 'all 0.2s ease',
+                                                    position: 'relative',
+                                                    // Add hover effect
+                                                    '&:hover': canAddToHands() ? {
+                                                        backgroundColor: '#bbdefb',
+                                                        transform: 'translateY(-2px)'
+                                                    } : {}
                                                 }}
                                             >
+                                                {/* Overlay message when hovering */}
+                                                {canAddToHands() && (
+                                                    <div style={{
+                                                        position: 'absolute',
+                                                        top: '-20px',
+                                                        left: '50%',
+                                                        transform: 'translateX(-50%)',
+                                                        backgroundColor: 'rgba(33, 150, 243, 0.9)',
+                                                        color: 'white',
+                                                        padding: '2px 8px',
+                                                        borderRadius: '4px',
+                                                        fontSize: '12px',
+                                                        opacity: 0,
+                                                        transition: 'opacity 0.2s',
+                                                        ':hover': {
+                                                            opacity: 1
+                                                        }
+                                                    }}>
+                                                        Click to add cards
+                                                    </div>
+                                                )}
                                                 {hand.map((card, cardIndex) => (
                                                     <div
                                                         key={`card-${handIndex}-${cardIndex}`}
@@ -699,7 +812,7 @@ function GamePage() {
                                         padding: '20px',
                                         fontStyle: 'italic'
                                     }}>
-                                        {gameState?.isYourTurn && gameState?.gamePhase !== 'draw' && (selectedCards || []).length >= 3
+                                        {selectedCards.length > 0 && (canOpenInitialHand() || canOpenNewHand())
                                             ? 'Click here to open selected cards'
                                             : 'No opened hands yet'}
                                     </div>
@@ -708,21 +821,22 @@ function GamePage() {
                         </div>
 
                         <div style={{ position: 'relative' }}>
-                            <CurrentPlayerIndicator isActive={isCurrentPlayer(3)} />
+                            <CurrentPlayerIndicator 
+                                isActive={getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer} 
+                            />
                             <div style={{
                                 textAlign: 'center',
                                 padding: '10px',
                                 borderRadius: '8px',
-                                alignSelf: 'center',
-                                ...getHighlightStyle(isCurrentPlayer(3))
+                                ...getHighlightStyle(getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer)
                             }}>
-                                {gameState?.players[3] ? (
+                                {getRotatedPositions()[2] ? (
                                     <>
-                                        <div style={{ fontWeight: 'bold' }}>{gameState.players[3]}</div>
-                                        <div>{gameState?.otherPlayersHandSizes?.[gameState.players[3]] || 0} cards</div>
+                                        <div style={{ fontWeight: 'bold' }}>{getRotatedPositions()[2]}</div>
+                                        <div>{gameState?.otherPlayersHandSizes?.[getRotatedPositions()[2]] || 0} cards</div>
                                     </>
                                 ) : (
-                                    <div style={{ color: '#666', fontStyle: 'italic' }}>No additional player</div>
+                                    <div style={{ color: '#666', fontStyle: 'italic' }}>No player</div>
                                 )}
                             </div>
                         </div>
@@ -730,7 +844,9 @@ function GamePage() {
                         <div></div>
 
                         <div style={{ position: 'relative' }}>
-                            <CurrentPlayerIndicator isActive={gameState?.isYourTurn} />
+                            <CurrentPlayerIndicator 
+                                isActive={gameState?.isYourTurn} 
+                            />
                             <div style={{
                                 display: 'flex',
                                 flexDirection: 'column',
@@ -908,9 +1024,17 @@ function GamePage() {
                                 }}>
                                     {gameState.gamePhase === 'draw' 
                                         ? 'Draw a card before opening a hand'
-                                        : gameState.handOpened 
-                                            ? 'Select 3+ cards to open any valid set or run'
-                                            : `Select ${getExpectedCardCount(gameState.currentRound)} cards to open initial hand`}
+                                        : selectedCards.length === 0
+                                            ? !gameState.handOpened
+                                                ? `Select ${getExpectedCardCount(gameState.currentRound)} cards to open initial hand`
+                                                : 'Select 3+ cards to open new hand or add to existing hands'
+                                            : !gameState.handOpened
+                                                ? selectedCards.length === getExpectedCardCount(gameState.currentRound)
+                                                    ? 'Click highlighted area to open initial hand'
+                                                    : `Select exactly ${getExpectedCardCount(gameState.currentRound)} cards to open initial hand`
+                                                : selectedCards.length >= 3
+                                                    ? 'Click highlighted areas to open new hand or add to existing hands'
+                                                    : 'Select at least 3 cards to continue'}
                                 </div>)}                     
                             </div>                           
                         </div>

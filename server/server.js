@@ -16,6 +16,16 @@ function log(message, data) {
     console.log(message, JSON.stringify(data, null, 2));
 }
 
+// Move broadcastToGame outside the connection handler
+function broadcastToGame(sessionId, message) {
+    wss.clients.forEach((client) => {
+        // Only broadcast to clients in the same game session
+        if (client.readyState === WebSocket.OPEN && client.sessionId === sessionId) {
+            client.send(JSON.stringify(message));
+        }
+    });
+}
+
 wss.on("connection", (ws) => {
     log("New WebSocket connection established");
 
@@ -96,15 +106,6 @@ wss.on("connection", (ws) => {
             // Only send to clients that are part of this specific game session
             if (client.readyState === WebSocket.OPEN && client.sessionId === sessionId) {
                 client.send(message);
-            }
-        });
-    }
-
-    function broadcastToGame(sessionId, message) {
-        wss.clients.forEach((client) => {
-            // Only broadcast to clients in the same game session
-            if (client.readyState === WebSocket.OPEN && client.sessionId === sessionId) {
-                client.send(JSON.stringify(message));
             }
         });
     }
@@ -302,22 +303,25 @@ function handlePlayCard(ws, data) {
 
 function handleDiscardCard(ws, data) {
     const game = games.get(data.sessionId);
-    if (!game) {
-        ws.send(JSON.stringify({
-            type: 'error',
-            message: 'Game not found'
-        }));
-        return;
-    }
+    if (!game) return;
 
-    const success = game.state.discardCard(data.playerName, data.cardIndex);
-    if (success) {
-        broadcastGameState(data.sessionId);
+    const result = game.state.discardCard(data.playerName, data.cardIndex);
+    if (!result) return;
+
+    // Check if the player won the round
+    if (game.state.hands[data.playerName].length === 0) {
+        // Send round completion message to all players
+        const roundComplete = game.state.completeRound();
+        broadcastToGame(data.sessionId, roundComplete);
+
+        // Wait 5 seconds before starting next round
+        setTimeout(() => {
+            game.state.startNextRound();
+            broadcastGameState(data.sessionId);
+        }, 5000);
     } else {
-        ws.send(JSON.stringify({
-            type: 'error',
-            message: 'Invalid discard action'
-        }));
+        // Regular turn, just broadcast the game state
+        broadcastGameState(data.sessionId);
     }
 }
 
@@ -331,7 +335,12 @@ function handleOpenHand(ws, data) {
         return;
     }
 
-    const validationResult = gameSession.state.validateOpenHand(data.playerName, data.selectedCards);
+    const validationResult = gameSession.state.validateOpenHand(
+        data.playerName, 
+        data.selectedCards,
+        data.targetHandIndex
+    );
+    
     if (validationResult.success) {
         broadcastGameState(data.sessionId);
     } else {

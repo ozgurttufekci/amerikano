@@ -12,6 +12,7 @@ class GameState {
         this.openedHands = new Set();
         this.gamePhase = "draw"; // draw, play, discard
         this.tableCards = []; // Initialize as empty array instead of object
+        this.justOpenedInitialHand = false;
         this.initializeGame();
     }
 
@@ -36,6 +37,7 @@ class GameState {
         this.shuffleDeck();
         this.dealCards();
         this.discardPile = [this.deck.pop()];
+        this.justOpenedInitialHand = false;
     }
 
     createDeck() {
@@ -104,6 +106,9 @@ class GameState {
         this.discardPile.push(card);
         this.gamePhase = "draw";
         
+        // Reset the justOpenedInitialHand flag when discarding
+        this.justOpenedInitialHand = false;
+
         if (this.hands[playerName].length === 0) {
             this.completeRound();
             return true;
@@ -113,7 +118,45 @@ class GameState {
         return true;
     }
 
-    validateOpenHand(playerName, selectedCards) {
+    // Add this helper method to sort cards
+    sortCards(cards) {
+        // Helper to get numeric value of a card
+        const getCardValue = (card) => {
+            if (card.startsWith('10')) return 10;
+            const value = card.charAt(0);
+            if (value === 'A') return 1;
+            if (value === 'J') return 11;
+            if (value === 'Q') return 12;
+            if (value === 'K') return 13;
+            return parseInt(value);
+        };
+
+        // Helper to get suit value (♥=0, ♠=1, ♦=2, ♣=3)
+        const getSuitValue = (card) => {
+            const suit = card.startsWith('10') ? card.charAt(2) : card.charAt(1);
+            switch (suit) {
+                case '♥': return 0;
+                case '♠': return 1;
+                case '♦': return 2;
+                case '♣': return 3;
+                default: return 4;
+            }
+        };
+
+        // First check if it's a run (all same suit)
+        const firstSuit = getSuitValue(cards[0]);
+        const isRun = cards.every(card => getSuitValue(card) === firstSuit);
+
+        if (isRun) {
+            // Sort by value for runs
+            return cards.sort((a, b) => getCardValue(a) - getCardValue(b));
+        } else {
+            // For sets, sort by suit (♥, ♠, ♦, ♣)
+            return cards.sort((a, b) => getSuitValue(a) - getSuitValue(b));
+        }
+    }
+
+    validateOpenHand(playerName, selectedCards, targetHandIndex = null) {
         if (this.gamePhase === 'draw') {
             return {
                 success: false,
@@ -121,67 +164,127 @@ class GameState {
             };
         }
 
-        // First check if this would leave the player with no cards
-        const remainingCards = this.hands[playerName].filter(
-            card => !selectedCards.includes(card)
-        ).length;
+        // If player just opened their initial hand, they must discard
+        if (this.justOpenedInitialHand) {
+            return {
+                success: false,
+                message: 'You must discard after opening your initial hand'
+            };
+        }
+
+        // Create a copy of the hand to work with
+        let remainingHand = [...this.hands[playerName]];
+        // Remove exactly one instance of each selected card
+        for (const selectedCard of selectedCards) {
+            const cardIndex = remainingHand.indexOf(selectedCard);
+            if (cardIndex === -1) {
+                return {
+                    success: false,
+                    message: 'Selected cards are not in your hand'
+                };
+            }
+            remainingHand.splice(cardIndex, 1);
+        }
         
-        if (remainingCards === 0) {
+        if (remainingHand.length === 0) {
             return {
                 success: false,
                 message: 'You must keep at least one card in your hand'
             };
         }
 
-        if (this.openedHands.has(playerName)) {
-            // Player has already opened their hand, validate additional hand
-            const validationResult = this.validateAdditionalHand(selectedCards);
-            if (validationResult.success) {
-                // Add the additional hand as a new array in tableCards
-                this.tableCards.push([...selectedCards]);
-                
-                // Remove the cards from the player's hand
-                this.hands[playerName] = this.hands[playerName].filter(
-                    card => !selectedCards.includes(card)
-                );
+        // Check if this is the initial hand opening
+        if (!this.openedHands.has(playerName)) {
+            // Initial hand opening - must follow the current round rules
+            const rule = GameState.ROUND_RULES[this.currentRound];
+            if (!rule) {
+                return {
+                    success: false,
+                    message: 'Invalid round rules'
+                };
             }
-            return validationResult;
-        }
 
-        // Initial hand opening - must follow the current round rules
-        const rule = GameState.ROUND_RULES[this.currentRound];
-        if (!rule) {
+            // Check if the number of cards matches the rule requirement
+            const expectedCards = this.getExpectedCardCount(this.currentRound);
+            if (selectedCards.length !== expectedCards) {
+                return {
+                    success: false,
+                    message: `Wrong number of cards. Round ${this.currentRound} requires ${expectedCards} cards (${rule.description})`
+                };
+            }
+
+            if (rule.validate(selectedCards)) {
+                this.openedHands.add(playerName);
+                // Add the initial hand as a new array in tableCards
+                this.tableCards.push(this.sortCards([...selectedCards]));
+                // Update the hand to the remaining cards
+                this.hands[playerName] = remainingHand;
+                // Set the flag that initial hand was just opened
+                this.justOpenedInitialHand = true;
+                return {
+                    success: true,
+                    message: 'Initial hand opened successfully. You must discard a card now.'
+                };
+            }
+
             return {
                 success: false,
-                message: 'Invalid round rules'
+                message: `Selected cards do not form a valid ${rule.description}`
             };
-        }
+        } else {
+            // Adding to existing hand
+            if (targetHandIndex !== null) {
+                if (targetHandIndex < 0 || targetHandIndex >= this.tableCards.length) {
+                    return {
+                        success: false,
+                        message: 'Invalid target hand'
+                    };
+                }
 
-        // Check if the number of cards matches the rule requirement
-        const expectedCards = this.getExpectedCardCount(this.currentRound);
-        if (selectedCards.length !== expectedCards) {
+                // Combine selected cards with the target hand
+                const combinedCards = [...this.tableCards[targetHandIndex], ...selectedCards];
+                
+                // Check if combined cards form a valid set or run
+                if (this.isValidSet(combinedCards) || this.isValidRun(combinedCards)) {
+                    // Update the target hand with the combined cards
+                    this.tableCards[targetHandIndex] = this.sortCards(combinedCards);
+                    // Update the player's hand
+                    this.hands[playerName] = remainingHand;
+                    return {
+                        success: true,
+                        message: 'Cards added to existing hand successfully'
+                    };
+                }
+
+                return {
+                    success: false,
+                    message: 'Combined cards must form a valid set or run'
+                };
+            }
+
+            // Opening a new hand (not initial hand)
+            if (selectedCards.length < 3) {
+                return {
+                    success: false,
+                    message: 'New hands must contain at least 3 cards'
+                };
+            }
+
+            // Validate new hand
+            if (this.isValidSet(selectedCards) || this.isValidRun(selectedCards)) {
+                this.tableCards.push(this.sortCards([...selectedCards]));
+                this.hands[playerName] = remainingHand;
+                return {
+                    success: true,
+                    message: 'New hand opened successfully'
+                };
+            }
+
             return {
                 success: false,
-                message: `Wrong number of cards. Round ${this.currentRound} requires ${expectedCards} cards (${rule.description})`
+                message: 'Cards must form either a valid set or run'
             };
         }
-
-        if (rule.validate(selectedCards)) {
-            this.openedHands.add(playerName);
-            // Add the initial hand as a new array in tableCards
-            this.tableCards.push([...selectedCards]);
-            this.hands[playerName] = this.hands[playerName].filter(
-                card => !selectedCards.includes(card)
-            );
-            return {
-                success: true
-            };
-        }
-
-        return {
-            success: false,
-            message: `Selected cards do not form a valid ${rule.description}`
-        };
     }
 
     validateAdditionalHand(selectedCards) {
@@ -229,52 +332,50 @@ class GameState {
         return uniqueSuits.size === cards.length;
     }
 
+    // Helper method to check if cards form a valid run
     isValidRun(cards) {
-        const suits = cards.map(card => {
-            return card.startsWith('10') ? card.charAt(2) : card.charAt(1);
-        });
+        // All cards must be of the same suit
+        const suits = cards.map(card => card.startsWith('10') ? card.charAt(2) : card.charAt(1));
         if (!suits.every(s => s === suits[0])) {
             return false;
         }
-    
-        function getValues(cards, aceIsHigh = false) {
-            return cards.map(card => {
-                let valueStr = card.charAt(0);
-                
-                if (card.startsWith('10')) {
-                    return 10;
-                }
-    
-                switch (valueStr) {
-                    case 'A': return aceIsHigh ? 14 : 1;
-                    case 'J': return 11;
-                    case 'Q': return 12;
-                    case 'K': return 13;
-                    default:
-                        return parseInt(valueStr, 10);
-                }
-            }).sort((a, b) => a - b);
-        }
-    
-        function isConsecutive(values) {
-            for (let i = 1; i < values.length; i++) {
-                if (values[i] !== values[i - 1] + 1) {
-                    return false;
-                }
+
+        // Get the values, with Ace being 1 initially
+        const getCardValue = (card) => {
+            if (card.startsWith('10')) return 10;
+            const value = card.charAt(0);
+            if (value === 'A') return 1;
+            if (value === 'J') return 11;
+            if (value === 'Q') return 12;
+            if (value === 'K') return 13;
+            return parseInt(value);
+        };
+
+        // Try with Ace as 1
+        let values = cards.map(getCardValue).sort((a, b) => a - b);
+        let isValidLowAce = true;
+        for (let i = 1; i < values.length; i++) {
+            if (values[i] !== values[i-1] + 1) {
+                isValidLowAce = false;
+                break;
             }
-            return true;
         }
-    
-        let valuesLow = getValues(cards, false); 
-        if (isConsecutive(valuesLow)) {
-            return true;
+        if (isValidLowAce) return true;
+
+        // Try with Ace as 14 (high)
+        values = cards.map(card => {
+            const value = getCardValue(card);
+            return value === 1 ? 14 : value;  // Convert Ace from 1 to 14
+        }).sort((a, b) => a - b);
+
+        // Check if values are consecutive
+        for (let i = 1; i < values.length; i++) {
+            if (values[i] !== values[i-1] + 1) {
+                return false;
+            }
         }
-    
-        let valuesHigh = getValues(cards, true);
-        if (isConsecutive(valuesHigh)) {
-            return true;
-        }
-        return false;
+
+        return true;
     }
     
 
@@ -299,6 +400,10 @@ class GameState {
     }
 
     completeRound() {
+        // Store who won this round
+        const winner = this.players.find(player => this.hands[player].length === 0);
+        
+        // Calculate scores
         this.players.forEach(player => {
             if (this.hands[player].length > 0) {
                 this.scores[player][this.currentRound] = this.calculateHandScore(this.hands[player]);
@@ -307,6 +412,17 @@ class GameState {
             }
         });
 
+        // Send round completion message first
+        return {
+            type: 'round-complete',
+            winner: winner,
+            currentRound: this.currentRound,
+            nextRound: this.currentRound + 1,
+            scores: this.scores
+        };
+    }
+
+    startNextRound() {
         this.currentRound++;
         if (this.currentRound <= 13) {
             this.tableCards = []; // Reset to empty array
@@ -318,8 +434,8 @@ class GameState {
     calculateHandScore(hand) {
         return hand.reduce((score, card) => {
             const value = card.charAt(0);
-            if (value === 'A') return score + 1;
-            if (value === 'J' || value === 'Q' || value === 'K') return score + 10;
+            if (value === 'A') return score + 11;
+            if (value === 'J' || value === 'Q' || value === 'K' || value === '1') return score + 10;
             return score + parseInt(value);
         }, 0);
     }

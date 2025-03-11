@@ -44,6 +44,9 @@ function GamePage() {
     const [selectedCards, setSelectedCards] = useState([]);
     const [disconnectedPlayer, setDisconnectedPlayer] = useState(null);
     const [isConnected, setIsConnected] = useState(websocketService.getConnectionStatus());
+    const [draggedCard, setDraggedCard] = useState(null);
+    const [dragOverIndex, setDragOverIndex] = useState(null);
+    const [customOrder, setCustomOrder] = useState([]);
 
     useEffect(() => {
         const storedName = localStorage.getItem("playerName");
@@ -261,6 +264,14 @@ function GamePage() {
                     return suitOrder[suitA] - suitOrder[suitB];
                 });
                 break;
+            case 'custom':
+                if (customOrder.length > 0) {
+                    return customOrder.map(index => ({
+                        card: cards[index],
+                        originalIndex: index
+                    }));
+                }
+                return cardsWithIndices;
             default:
                 break;
         }
@@ -394,6 +405,37 @@ function GamePage() {
                gameState?.gamePhase !== 'draw' && 
                gameState.handOpened &&
                (selectedCards || []).length >= 3;
+    };
+
+    // Add these new functions for drag and drop
+    const handleDragStart = (e, index) => {
+        if (sortType !== 'custom') return;
+        setDraggedCard(index);
+    };
+
+    const handleDragOver = (e, index) => {
+        if (sortType !== 'custom') return;
+        e.preventDefault();
+        setDragOverIndex(index);
+    };
+
+    const handleDrop = (e, dropIndex) => {
+        if (sortType !== 'custom') return;
+        e.preventDefault();
+        
+        if (draggedCard === null || draggedCard === dropIndex) return;
+        
+        // Create new order based on the drag and drop
+        const currentOrder = customOrder.length > 0 ? customOrder : gameState.hand.map((_, i) => i);
+        const newOrder = [...currentOrder];
+        const draggedIndex = newOrder.indexOf(draggedCard);
+        
+        newOrder.splice(draggedIndex, 1);
+        newOrder.splice(dropIndex, 0, draggedCard);
+        
+        setCustomOrder(newOrder);
+        setDraggedCard(null);
+        setDragOverIndex(null);
     };
 
     return (
@@ -957,6 +999,20 @@ function GamePage() {
                                     >
                                         Suit
                                     </button>
+                                    <button
+                                        onClick={() => setSortType('custom')}
+                                        style={{
+                                            padding: '8px 16px',
+                                            fontSize: '14px',
+                                            backgroundColor: sortType === 'custom' ? '#4CAF50' : '#f0f0f0',
+                                            color: sortType === 'custom' ? 'white' : 'black',
+                                            border: 'none',
+                                            borderRadius: '4px',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        Custom
+                                    </button>
                                 </div>
 
                                 <div>
@@ -964,53 +1020,68 @@ function GamePage() {
                                     <div style={{ 
                                         display: 'flex', 
                                         flexWrap: 'wrap', 
-                                        gap: '10px'
+                                        gap: '10px',
+                                        position: 'relative'
                                     }}>
-                                        {sortHand(gameState?.hand || [], sortType).map(({ card, originalIndex }) => (
-                                            <button
-                                                key={`${card}-${originalIndex}`}
-                                                onClick={() => handleCardSelect(card, originalIndex)}
-                                                disabled={!gameState?.isYourTurn}
-                                                style={{
-                                                    padding: '20px',
-                                                    fontSize: '18px',
-                                                    border: selectedCards.includes(originalIndex) 
-                                                        ? '2px solid #4CAF50' 
-                                                        : '1px solid #ccc',
-                                                    borderRadius: '8px',
-                                                    minWidth: '60px',
-                                                    backgroundColor: originalIndex === lastDrawnCardIndex 
-                                                        ? '#fff3cd' 
-                                                        : selectedCards.includes(originalIndex)
-                                                            ? '#e8f5e9'
-                                                            : gameState?.isYourTurn 
-                                                                ? 'white' 
-                                                                : '#f0f0f0',
-                                                    cursor: gameState?.isYourTurn ? 'pointer' : 'not-allowed',
-                                                    color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
-                                                    transition: 'all 0.3s ease',
-                                                    position: 'relative',
-                                                    boxSizing: 'border-box',
-                                                    margin: '1px',
-                                                    height: '70px',
-                                                    display: 'flex',
+                                        {sortHand(gameState?.hand || [], sortType).map(({ card, originalIndex }, displayIndex) => (
+                                            <div 
+                                                key={`${card}-${originalIndex}`} 
+                                                style={{ 
+                                                    display: 'flex', 
                                                     alignItems: 'center',
-                                                    justifyContent: 'center'
+                                                    position: 'relative'
                                                 }}
                                             >
-                                                {card}
-                                                {process.env.NODE_ENV === 'development' && (
-                                                    <small style={{
-                                                        position: 'absolute',
-                                                        bottom: '2px',
-                                                        right: '2px',
-                                                        fontSize: '8px',
-                                                        opacity: 0.5
-                                                    }}>
-                                                        {originalIndex}
-                                                    </small>
+                                                {sortType === 'custom' && dragOverIndex === displayIndex && (
+                                                    <div
+                                                        style={{
+                                                            position: 'absolute',
+                                                            left: '-5px',
+                                                            height: '70px',
+                                                            width: '2px',
+                                                            backgroundColor: '#2196F3',
+                                                            transition: 'all 0.2s ease',
+                                                            zIndex: 1
+                                                        }}
+                                                    />
                                                 )}
-                                            </button>
+                                                <button
+                                                    draggable={sortType === 'custom'}
+                                                    onDragStart={(e) => handleDragStart(e, originalIndex)}
+                                                    onDragOver={(e) => handleDragOver(e, displayIndex)}
+                                                    onDrop={(e) => handleDrop(e, displayIndex)}
+                                                    onClick={() => handleCardSelect(card, originalIndex)}
+                                                    disabled={!gameState?.isYourTurn}
+                                                    style={{
+                                                        padding: '20px',
+                                                        fontSize: '18px',
+                                                        border: selectedCards.includes(originalIndex) 
+                                                            ? '2px solid #4CAF50' 
+                                                            : '1px solid #ccc',
+                                                        borderRadius: '8px',
+                                                        minWidth: '60px',
+                                                        backgroundColor: originalIndex === lastDrawnCardIndex 
+                                                            ? '#fff3cd' 
+                                                            : selectedCards.includes(originalIndex)
+                                                                ? '#e8f5e9'
+                                                                : gameState?.isYourTurn 
+                                                                    ? 'white' 
+                                                                    : '#f0f0f0',
+                                                        cursor: sortType === 'custom' ? 'move' : (gameState?.isYourTurn ? 'pointer' : 'not-allowed'),
+                                                        color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
+                                                        transition: 'all 0.3s ease',
+                                                        position: 'relative',
+                                                        boxSizing: 'border-box',
+                                                        margin: '1px',
+                                                        height: '70px',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center'
+                                                    }}
+                                                >
+                                                    {card}
+                                                </button>
+                                            </div>
                                         ))}
                                     </div>
                                 </div>

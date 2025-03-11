@@ -232,7 +232,8 @@ function handleStartGame(ws, data) {
         return;
     }
 
-    game.state.initializeGame();
+    // Initialize game with the specified starting round
+    game.state.initializeGameWithRound(data.startingRound || 1);
 
     // Send game started message to all players
     game.connections.forEach((playerWs) => {

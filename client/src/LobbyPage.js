@@ -10,6 +10,23 @@ function LobbyPage() {
     const [hostName, setHostName] = useState("");
     const [isHost, setIsHost] = useState(false);
     const [isConnected, setIsConnected] = useState(websocketService.getConnectionStatus());
+    const [selectedRound, setSelectedRound] = useState(1);
+
+    const roundLabels = {
+        1: "1 set of 3",
+        2: "1 run of 3",
+        3: "1 set of 3 + 1 run of 3",
+        4: "2 sets of 3",
+        5: "2 runs of 3",
+        6: "1 set of 4",
+        7: "1 run of 4",
+        8: "1 set of 4 + 1 run of 4",
+        9: "2 sets of 4",
+        10: "2 runs of 4",
+        11: "1 run of 5",
+        12: "2 runs of 5",
+        13: "Finish from hand"
+    };
 
     useEffect(() => {
         const storedName = localStorage.getItem("playerName");
@@ -64,7 +81,8 @@ function LobbyPage() {
         websocketService.send({
             type: "start-game",
             sessionId,
-            playerName: storedName
+            playerName: storedName,
+            startingRound: selectedRound
         });
     };
 
@@ -193,6 +211,36 @@ function LobbyPage() {
 
                 {isHost && (
                     <div style={{ textAlign: 'center', marginTop: '18px' }}>
+                        <div style={{ marginBottom: '14px' }}>
+                            <label style={{ 
+                                display: 'block', 
+                                marginBottom: '7px',
+                                fontSize: '14px',
+                                color: '#666' 
+                            }}>
+                                Start from:
+                            </label>
+                            <select
+                                value={selectedRound}
+                                onChange={(e) => setSelectedRound(parseInt(e.target.value))}
+                                style={{
+                                    padding: '7px 14px',
+                                    fontSize: '14px',
+                                    borderRadius: '4px',
+                                    border: '1px solid #ccc',
+                                    width: '200px',
+                                    textAlign: 'center',
+                                    marginBottom: '14px',
+                                    backgroundColor: 'white'
+                                }}
+                            >
+                                {Object.entries(roundLabels).map(([round, label]) => (
+                                    <option key={round} value={round}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
                         <button
                             onClick={startGame}
                             disabled={players.length < 2}

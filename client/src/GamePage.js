@@ -989,7 +989,13 @@ function GamePage() {
                                                     cursor: gameState?.isYourTurn ? 'pointer' : 'not-allowed',
                                                     color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
                                                     transition: 'all 0.3s ease',
-                                                    position: 'relative'
+                                                    position: 'relative',
+                                                    boxSizing: 'border-box',
+                                                    margin: '1px',
+                                                    height: '70px',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center'
                                                 }}
                                             >
                                                 {card}

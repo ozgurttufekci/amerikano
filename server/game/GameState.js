@@ -120,40 +120,62 @@ class GameState {
 
     // Add this helper method to sort cards
     sortCards(cards) {
-        // Helper to get numeric value of a card
-        const getCardValue = (card) => {
-            if (card.startsWith('10')) return 10;
+        const getValue = (card, aceHigh = false) => {
             const value = card.charAt(0);
-            if (value === 'A') return 1;
+            if (value === 'A') return aceHigh ? 14 : 1;
             if (value === 'J') return 11;
             if (value === 'Q') return 12;
             if (value === 'K') return 13;
-            return parseInt(value);
+            return card.startsWith('10') ? 10 : parseInt(value);
         };
 
-        // Helper to get suit value (♥=0, ♠=1, ♦=2, ♣=3)
-        const getSuitValue = (card) => {
-            const suit = card.startsWith('10') ? card.charAt(2) : card.charAt(1);
-            switch (suit) {
-                case '♥': return 0;
-                case '♠': return 1;
-                case '♦': return 2;
-                case '♣': return 3;
-                default: return 4;
+        const getSuit = (card) => {
+            if (card.startsWith('10')) return card.charAt(2);
+            return card.charAt(1);
+        };
+
+        // Try both Ace values and use the one that forms a valid run if possible
+        const trySort = (cards, aceHigh) => {
+            return [...cards].sort((a, b) => {
+                const valueA = getValue(a, aceHigh);
+                const valueB = getValue(b, aceHigh);
+                if (valueA === valueB) {
+                    return getSuit(a).localeCompare(getSuit(b));
+                }
+                return valueA - valueB;
+            });
+        };
+
+        // First try with Ace high
+        const highSort = trySort(cards, true);
+        if (this.isValidRun(highSort)) {
+            // For Q,K,A runs, we want to display in ascending order (Q,K,A)
+            const hasQKA = highSort.some(card => card.charAt(0) === 'Q') &&
+                          highSort.some(card => card.charAt(0) === 'K') &&
+                          highSort.some(card => card.charAt(0) === 'A');
+            
+            if (hasQKA) {
+                // Sort in ascending order with Ace being highest
+                return [...cards].sort((a, b) => {
+                    const valueA = getValue(a, true);
+                    const valueB = getValue(b, true);
+                    if (valueA === valueB) {
+                        return getSuit(a).localeCompare(getSuit(b));
+                    }
+                    return valueA - valueB;
+                });
             }
-        };
-
-        // First check if it's a run (all same suit)
-        const firstSuit = getSuitValue(cards[0]);
-        const isRun = cards.every(card => getSuitValue(card) === firstSuit);
-
-        if (isRun) {
-            // Sort by value for runs
-            return cards.sort((a, b) => getCardValue(a) - getCardValue(b));
-        } else {
-            // For sets, sort by suit (♥, ♠, ♦, ♣)
-            return cards.sort((a, b) => getSuitValue(a) - getSuitValue(b));
+            return highSort;
         }
+
+        // If that doesn't work, try with Ace low
+        const lowSort = trySort(cards, false);
+        if (this.isValidRun(lowSort)) {
+            return lowSort;
+        }
+
+        // If neither forms a valid run, default to Ace high
+        return highSort;
     }
 
     validateOpenHand(playerName, selectedCards, targetHandIndex = null) {
@@ -193,76 +215,75 @@ class GameState {
             };
         }
 
-        // Check if this is the initial hand opening
-        if (!this.openedHands.has(playerName)) {
-            // Initial hand opening - must follow the current round rules
-            const rule = GameState.ROUND_RULES[this.currentRound];
-            if (!rule) {
+        // Adding to existing hand
+        if (targetHandIndex !== null) {
+            if (targetHandIndex < 0 || targetHandIndex >= this.tableCards.length) {
                 return {
                     success: false,
-                    message: 'Invalid round rules'
+                    message: 'Invalid target hand'
                 };
             }
 
-            // Check if the number of cards matches the rule requirement
-            const expectedCards = this.getExpectedCardCount(this.currentRound);
-            if (selectedCards.length !== expectedCards) {
-                return {
-                    success: false,
-                    message: `Wrong number of cards. Round ${this.currentRound} requires ${expectedCards} cards (${rule.description})`
-                };
-            }
-
-            if (rule.validate(selectedCards)) {
-                this.openedHands.add(playerName);
-                // Add the initial hand as a new array in tableCards
-                this.tableCards.push(this.sortCards([...selectedCards]));
-                // Update the hand to the remaining cards
+            // Combine selected cards with the target hand
+            const combinedCards = [...this.tableCards[targetHandIndex], ...selectedCards];
+            
+            // Check if combined cards form a valid set or run
+            if (GameState.validateSet(combinedCards, combinedCards.length) || 
+                GameState.validateRun(combinedCards, combinedCards.length)) {
+                this.tableCards[targetHandIndex] = [...combinedCards];
                 this.hands[playerName] = remainingHand;
-                // Set the flag that initial hand was just opened
-                this.justOpenedInitialHand = true;
                 return {
                     success: true,
-                    message: 'Initial hand opened successfully. You must discard a card now.'
+                    message: 'Cards added to existing hand successfully'
                 };
             }
 
             return {
                 success: false,
-                message: `Selected cards do not form a valid ${rule.description}`
+                message: 'Combined cards must form a valid set or run'
             };
-        } else {
-            // Adding to existing hand
-            if (targetHandIndex !== null) {
-                if (targetHandIndex < 0 || targetHandIndex >= this.tableCards.length) {
-                    return {
-                        success: false,
-                        message: 'Invalid target hand'
-                    };
-                }
+        }
 
-                // Combine selected cards with the target hand
-                const combinedCards = [...this.tableCards[targetHandIndex], ...selectedCards];
-                
-                // Check if combined cards form a valid set or run
-                if (this.isValidSet(combinedCards) || this.isValidRun(combinedCards)) {
-                    // Update the target hand with the combined cards
-                    this.tableCards[targetHandIndex] = this.sortCards(combinedCards);
-                    // Update the player's hand
-                    this.hands[playerName] = remainingHand;
-                    return {
-                        success: true,
-                        message: 'Cards added to existing hand successfully'
-                    };
-                }
-
+        // Opening a new hand
+        if (!this.openedHands.has(playerName)) {
+            // Initial hand opening - must follow round rules
+            const roundRule = GameState.ROUND_RULES[this.currentRound];
+            if (!roundRule) {
                 return {
                     success: false,
-                    message: 'Combined cards must form a valid set or run'
+                    message: 'Invalid round'
                 };
             }
 
-            // Opening a new hand (not initial hand)
+            // Use the round-specific validation
+            if (roundRule.validate.call(GameState, selectedCards)) {
+                if (this.currentRound === 3) {
+                    const firstThree = selectedCards.slice(0, 3);
+                    const lastThree = selectedCards.slice(3);
+                    
+                    // Add as two separate hands
+                    this.tableCards.push([...firstThree]);
+                    this.tableCards.push([...lastThree]);
+                } else {
+                    this.tableCards.push([...selectedCards]);
+                }
+                
+                this.hands[playerName] = remainingHand;
+                this.openedHands.add(playerName);
+                this.justOpenedInitialHand = true;
+                
+                return {
+                    success: true,
+                    message: 'Initial hand opened successfully'
+                };
+            }
+
+            return {
+                success: false,
+                message: `Invalid hand: Selected cards do not form a valid ${roundRule.description}`
+            };
+        } else {
+            // After initial hand - can open any valid set or run
             if (selectedCards.length < 3) {
                 return {
                     success: false,
@@ -270,9 +291,10 @@ class GameState {
                 };
             }
 
-            // Validate new hand
-            if (this.isValidSet(selectedCards) || this.isValidRun(selectedCards)) {
-                this.tableCards.push(this.sortCards([...selectedCards]));
+            // Check if it's a valid set or run
+            if (GameState.validateSet(selectedCards, selectedCards.length) || 
+                GameState.validateRun(selectedCards, selectedCards.length)) {
+                this.tableCards.push([...selectedCards]);
                 this.hands[playerName] = remainingHand;
                 return {
                     success: true,
@@ -287,9 +309,44 @@ class GameState {
         }
     }
 
-    validateAdditionalHand(selectedCards) {
-        // Must have at least 3 cards
+    validateAdditionalHand(selectedCards, targetHandIndex = null) {
+        console.log('Validating additional hand:', selectedCards);
+        if (targetHandIndex !== null) {
+            console.log('Adding to existing hand at index:', targetHandIndex);
+            console.log('Existing hand:', this.tableCards[targetHandIndex]);
+            const combinedCards = [...this.tableCards[targetHandIndex], ...selectedCards];
+            console.log('Combined cards:', combinedCards);
+            
+            // Check if it's a valid set
+            const isSet = this.isValidSet(combinedCards);
+            if (isSet) {
+                console.log('Valid set formed with combined cards');
+                return {
+                    success: true,
+                    message: 'Valid set formed'
+                };
+            }
+
+            // Check if it's a valid run
+            const isRun = this.isValidRun(combinedCards);
+            if (isRun) {
+                console.log('Valid run formed with combined cards');
+                return {
+                    success: true,
+                    message: 'Valid run formed'
+                };
+            }
+
+            console.log('Combined cards form neither a valid set nor run');
+            return {
+                success: false,
+                message: 'Cards must form either a valid set or run'
+            };
+        }
+
+        // Must have at least 3 cards for new hand
         if (selectedCards.length < 3) {
+            console.log('New hand invalid: less than 3 cards');
             return {
                 success: false,
                 message: 'Additional hands must contain at least 3 cards'
@@ -298,6 +355,7 @@ class GameState {
 
         // Check if it's a valid set
         if (this.isValidSet(selectedCards)) {
+            console.log('Valid set for new hand');
             return {
                 success: true,
                 message: 'Valid set opened'
@@ -306,12 +364,14 @@ class GameState {
 
         // Check if it's a valid run
         if (this.isValidRun(selectedCards)) {
+            console.log('Valid run for new hand');
             return {
                 success: true,
                 message: 'Valid run opened'
             };
         }
 
+        console.log('New hand forms neither a valid set nor run');
         return {
             success: false,
             message: 'Cards must form either a valid set (same value, different suits) or a valid run (consecutive values, same suit)'
@@ -320,63 +380,113 @@ class GameState {
 
     // Helper method to check if cards form a valid set
     isValidSet(cards) {
-        // All cards must have the same value
-        const values = cards.map(card => card.charAt(0));
-        if (!values.every(v => v === values[0])) {
+        console.log('Verifying set:', cards);
+        if (cards.length < 3) {
+            console.log('Set invalid: less than 3 cards');
             return false;
         }
-
-        // All suits must be different
-        const suits = cards.map(card => card.startsWith('10') ? card.charAt(2) : card.charAt(1));
-        const uniqueSuits = new Set(suits);
-        return uniqueSuits.size === cards.length;
-    }
-
-    // Helper method to check if cards form a valid run
-    isValidRun(cards) {
-        // All cards must be of the same suit
-        const suits = cards.map(card => card.startsWith('10') ? card.charAt(2) : card.charAt(1));
-        if (!suits.every(s => s === suits[0])) {
-            return false;
-        }
-
-        // Get the values, with Ace being 1 initially
-        const getCardValue = (card) => {
-            if (card.startsWith('10')) return 10;
+        
+        // Get the value of the first card
+        const firstValue = cards[0].charAt(0);
+        console.log('First card value:', firstValue);
+        
+        // Check if all cards have the same value but different suits
+        const suits = new Set();
+        for (const card of cards) {
             const value = card.charAt(0);
-            if (value === 'A') return 1;
-            if (value === 'J') return 11;
-            if (value === 'Q') return 12;
-            if (value === 'K') return 13;
-            return parseInt(value);
-        };
-
-        // Try with Ace as 1
-        let values = cards.map(getCardValue).sort((a, b) => a - b);
-        let isValidLowAce = true;
-        for (let i = 1; i < values.length; i++) {
-            if (values[i] !== values[i-1] + 1) {
-                isValidLowAce = false;
-                break;
+            const suit = card.charAt(1);
+            
+            // Handle 10 as a special case
+            if (card.startsWith('10')) {
+                if ('10' !== firstValue) {
+                    console.log('Set invalid: 10 mismatch with', firstValue);
+                    return false;
+                }
+                suits.add(card.charAt(2));
+            } else {
+                if (value !== firstValue) {
+                    console.log('Set invalid: value mismatch', value, '≠', firstValue);
+                    return false;
+                }
+                suits.add(suit);
             }
         }
-        if (isValidLowAce) return true;
+        
+        // Check if number of unique suits equals number of cards
+        const isValid = suits.size === cards.length;
+        console.log('Set validation result:', isValid, 'Unique suits:', Array.from(suits));
+        return isValid;
+    }
 
-        // Try with Ace as 14 (high)
-        values = cards.map(card => {
-            const value = getCardValue(card);
-            return value === 1 ? 14 : value;  // Convert Ace from 1 to 14
-        }).sort((a, b) => a - b);
-
-        // Check if values are consecutive
-        for (let i = 1; i < values.length; i++) {
-            if (values[i] !== values[i-1] + 1) {
+    isValidRun(cards) {
+        console.log('Validating run:', cards);
+        if (cards.length < 3) {
+            console.log('Run invalid: less than 3 cards');
+            return false;
+        }
+        
+        // Get the suit of the first card
+        const suit = cards[0].charAt(cards[0].startsWith('10') ? 2 : 1);
+        console.log('Run suit:', suit);
+        
+        // Check if all cards have the same suit
+        for (const card of cards) {
+            const cardSuit = card.charAt(card.startsWith('10') ? 2 : 1);
+            if (cardSuit !== suit) {
+                console.log('Run invalid: suit mismatch', cardSuit, '≠', suit);
                 return false;
             }
         }
+        
+        // Helper function to convert card values to numbers
+        const getValues = (aceHigh) => {
+            return cards.map(card => {
+                if (card.startsWith('10')) return 10;
+                const value = card.charAt(0);
+                if (value === 'A') return aceHigh ? 14 : 1;
+                if (value === 'J') return 11;
+                if (value === 'Q') return 12;
+                if (value === 'K') return 13;
+                return parseInt(value);
+            }).sort((a, b) => a - b);
+        };
 
-        return true;
+        // Try with Ace as low (1)
+        const lowValues = getValues(false);
+        console.log('Card values (Ace low):', lowValues);
+        let isValidLow = true;
+        for (let i = 1; i < lowValues.length; i++) {
+            if (lowValues[i] !== lowValues[i-1] + 1) {
+                console.log('Non-consecutive values found with Ace low:', lowValues[i-1], 'and', lowValues[i]);
+                isValidLow = false;
+                break;
+            }
+        }
+        if (isValidLow) {
+            console.log('Valid run found with Ace low');
+            return true;
+        }
+
+        // Try with Ace as high (14)
+        const highValues = getValues(true);
+        console.log('Card values (Ace high):', highValues);
+        let isValidHigh = true;
+        for (let i = 1; i < highValues.length; i++) {
+            if (highValues[i] !== highValues[i-1] + 1) {
+                console.log('Non-consecutive values found with Ace high:', highValues[i-1], 'and', highValues[i]);
+                isValidHigh = false;
+                break;
+            }
+        }
+        
+        if (isValidHigh) {
+            console.log('Valid run found with Ace high');
+        } else {
+            console.log('No valid run found with either Ace high or low');
+        }
+        return isValidHigh;
     }
+    
     
 
     // Helper method to determine the expected number of cards for each round
@@ -441,11 +551,22 @@ class GameState {
     }
 
     static validateSet(cards, size) {
-        if (cards.length !== size) return false;
+        console.log('Validating set:', cards, 'Expected size:', size);
+        
+        if (cards.length !== size) {
+            console.log('Invalid set length:', cards.length, 'Expected:', size);
+            return false;
+        }
         
         // Check if all values are the same
         const values = cards.map(card => card.charAt(0));
-        if (!values.every(v => v === values[0])) return false;
+        console.log('Card values:', values);
+        
+        const allSameValue = values.every(v => v === values[0]);
+        if (!allSameValue) {
+            console.log('Values are not all the same');
+            return false;
+        }
         
         // Check for duplicate suits
         const suits = cards.map(card => {
@@ -453,31 +574,85 @@ class GameState {
             if (card.startsWith('10')) return card.charAt(2);
             return card.charAt(1);
         });
+        console.log('Card suits:', suits);
         
         // If there are any duplicate suits, the set is invalid
         const uniqueSuits = new Set(suits);
+        console.log('Unique suits:', Array.from(uniqueSuits));
+        
         if (uniqueSuits.size !== cards.length) {
+            console.log('Duplicate suits found');
             return false;
         }
         
+        console.log('Valid set found');
         return true;
     }
 
     static validateRun(cards, size) {
-        if (cards.length !== size) return false;
-        const values = cards.map(card => {
-            const value = card.charAt(0);
-            if (value === 'A') return 1;
-            if (value === 'J') return 11;
-            if (value === 'Q') return 12;
-            if (value === 'K') return 13;
-            return parseInt(value);
-        }).sort((a, b) => a - b);
-
-        for (let i = 1; i < values.length; i++) {
-            if (values[i] !== values[i-1] + 1) return false;
+        console.log('Validating run:', cards, 'Expected size:', size);
+        
+        if (cards.length !== size) {
+            console.log('Invalid run length:', cards.length, 'Expected:', size);
+            return false;
         }
-        return true;
+        
+        // Check if all cards have the same suit
+        const suits = cards.map(card => card.charAt(card.startsWith('10') ? 2 : 1));
+        console.log('Card suits:', suits);
+        
+        if (!suits.every(s => s === suits[0])) {
+            console.log('Cards are not all the same suit');
+            return false;
+        }
+
+        // Helper function to convert card values to numbers
+        const getValues = (aceHigh) => {
+            return cards.map(card => {
+                if (card.startsWith('10')) return 10;
+                const value = card.charAt(0);
+                if (value === 'A') return aceHigh ? 14 : 1;
+                if (value === 'J') return 11;
+                if (value === 'Q') return 12;
+                if (value === 'K') return 13;
+                return parseInt(value);
+            }).sort((a, b) => a - b);
+        };
+
+        // Try with Ace as low (1)
+        const lowValues = getValues(false);
+        console.log('Card values (Ace low):', lowValues);
+        let isValidLow = true;
+        for (let i = 1; i < lowValues.length; i++) {
+            if (lowValues[i] !== lowValues[i-1] + 1) {
+                console.log('Non-consecutive values found with Ace low:', lowValues[i-1], 'and', lowValues[i]);
+                isValidLow = false;
+                break;
+            }
+        }
+        if (isValidLow) {
+            console.log('Valid run found with Ace low');
+            return true;
+        }
+
+        // Try with Ace as high (14)
+        const highValues = getValues(true);
+        console.log('Card values (Ace high):', highValues);
+        let isValidHigh = true;
+        for (let i = 1; i < highValues.length; i++) {
+            if (highValues[i] !== highValues[i-1] + 1) {
+                console.log('Non-consecutive values found with Ace high:', highValues[i-1], 'and', highValues[i]);
+                isValidHigh = false;
+                break;
+            }
+        }
+        
+        if (isValidHigh) {
+            console.log('Valid run found with Ace high');
+        } else {
+            console.log('No valid run found with either Ace high or low');
+        }
+        return isValidHigh;
     }
 
     static validateOneSetOfThree(cards) {
@@ -491,10 +666,48 @@ class GameState {
     }
 
     static validateSetAndRun(cards) {
-        if (cards.length !== 5) return false;
-        const set = cards.slice(0, 3);
-        const run = cards.slice(3);
-        return this.validateSet(set, 3) && this.validateRun(run, 4);
+        console.log('Validating set and run combination for cards:', cards);
+        if (cards.length !== 6) {
+            console.log('Invalid length:', cards.length, 'Expected: 6');
+            return false;
+        }
+        
+        // Try both combinations: set+run and run+set
+        const firstThree = cards.slice(0, 3);
+        const lastThree = cards.slice(3);
+        
+        console.log('Trying first combination:');
+        console.log('First three (potential set):', firstThree);
+        console.log('Last three (potential run):', lastThree);
+        
+        // Check if it's a set followed by a run
+        const isFirstSet = this.validateSet(firstThree, 3);
+        const isLastRun = this.validateRun(lastThree, 3);
+        console.log('First three as set:', isFirstSet);
+        console.log('Last three as run:', isLastRun);
+        
+        if (isFirstSet && isLastRun) {
+            console.log('Valid combination found: set followed by run');
+            return true;
+        }
+        
+        console.log('Trying second combination:');
+        console.log('First three (potential run):', firstThree);
+        console.log('Last three (potential set):', lastThree);
+        
+        // Check if it's a run followed by a set
+        const isFirstRun = this.validateRun(firstThree, 3);
+        const isLastSet = this.validateSet(lastThree, 3);
+        console.log('First three as run:', isFirstRun);
+        console.log('Last three as set:', isLastSet);
+        
+        if (isFirstRun && isLastSet) {
+            console.log('Valid combination found: run followed by set');
+            return true;
+        }
+        
+        console.log('No valid combination found');
+        return false;
     }
 
     static validateTwoSetsOfThree(cards) {
@@ -582,6 +795,27 @@ class GameState {
             players: this.players,
             otherPlayersHandSizes
         };
+    }
+
+    // Add new method to initialize game with specific round
+    initializeGameWithRound(startingRound) {
+        // Validate round number
+        const round = Math.min(13, Math.max(1, startingRound));
+        
+        // Set the current round
+        this.currentRound = round;
+        
+        // Initialize empty scores for skipped rounds
+        this.players.forEach(player => {
+            for (let i = 1; i < round; i++) {
+                if (!this.scores[player][i]) {
+                    this.scores[player][i] = 0;
+                }
+            }
+        });
+        
+        // Initialize the game state
+        this.initializeGame();
     }
 }
 

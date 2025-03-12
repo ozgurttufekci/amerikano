@@ -45,12 +45,18 @@ class GameState {
         const values = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
         const deck = [];
         
+        // Create two standard decks
         for (let i = 0; i < 2; i++) {
             for (let suit of suits) {
                 for (let value of values) {
                     deck.push(`${value}${suit}`);
                 }
             }
+        }
+
+        // Add 4 jokers using 'R' as internal representation
+        for (let i = 0; i < 4; i++) {
+            deck.push('R');
         }
         return deck;
     }
@@ -215,98 +221,60 @@ class GameState {
             };
         }
 
-        // Adding to existing hand
-        if (targetHandIndex !== null) {
-            if (targetHandIndex < 0 || targetHandIndex >= this.tableCards.length) {
-                return {
-                    success: false,
-                    message: 'Invalid target hand'
-                };
-            }
-
-            // Combine selected cards with the target hand
-            const combinedCards = [...this.tableCards[targetHandIndex], ...selectedCards];
+        // First check for complete set with joker case
+        const jokers = selectedCards.filter(card => card === 'R').length;
+        const nonJokerCards = selectedCards.filter(card => card !== 'R');
+        
+        if (jokers > 0 && nonJokerCards.length > 0) {
+            const firstCard = nonJokerCards[0];
+            const value = firstCard.startsWith('10') ? '10' : firstCard.charAt(0);
+            const suits = new Set(nonJokerCards.map(card => 
+                card.charAt(card.startsWith('10') ? 2 : 1)
+            ));
             
-            // Check if combined cards form a valid set or run
-            if (GameState.validateSet(combinedCards, combinedCards.length) || 
-                GameState.validateRun(combinedCards, combinedCards.length)) {
-                this.tableCards[targetHandIndex] = [...combinedCards];
-                this.hands[playerName] = remainingHand;
-                return {
-                    success: true,
-                    message: 'Cards added to existing hand successfully'
-                };
-            }
-
-            return {
-                success: false,
-                message: 'Combined cards must form a valid set or run'
-            };
-        }
-
-        // Opening a new hand
-        if (!this.openedHands.has(playerName)) {
-            // Initial hand opening - must follow round rules
-            const roundRule = GameState.ROUND_RULES[this.currentRound];
-            if (!roundRule) {
-                return {
-                    success: false,
-                    message: 'Invalid round'
-                };
-            }
-
-            // Use the round-specific validation
-            if (roundRule.validate.call(GameState, selectedCards)) {
-                if (this.currentRound === 3) {
-                    const firstThree = selectedCards.slice(0, 3);
-                    const lastThree = selectedCards.slice(3);
-                    
-                    // Add as two separate hands
-                    this.tableCards.push([...firstThree]);
-                    this.tableCards.push([...lastThree]);
-                } else {
-                    this.tableCards.push([...selectedCards]);
-                }
+            // Check if we have a complete set (all suits of same value)
+            if (suits.size === 4 && nonJokerCards.every(card => 
+                (card.startsWith('10') && value === '10') || (!card.startsWith('10') && card.charAt(0) === value))) {
+                console.log('Complete set found with joker, rewarding joker to player');
                 
+                // Add only non-joker cards to table
+                this.tableCards.push([...nonJokerCards]);
+                
+                // Remove selected cards from hand but add joker back
                 this.hands[playerName] = remainingHand;
+                this.hands[playerName].push('R');
+                
+                // Mark hand as opened
                 this.openedHands.add(playerName);
                 this.justOpenedInitialHand = true;
                 
                 return {
                     success: true,
-                    message: 'Initial hand opened successfully'
+                    message: 'New hand opened successfully with joker reward'
                 };
             }
+        }
 
+        // If not a complete set with joker, proceed with normal validation
+        if (GameState.validateSet(selectedCards, selectedCards.length) || 
+            GameState.validateRun(selectedCards, selectedCards.length)) {
+            this.tableCards.push([...selectedCards]);
+            this.hands[playerName] = remainingHand;
+            
+            // Mark hand as opened
+            this.openedHands.add(playerName);
+            this.justOpenedInitialHand = true;
+            
             return {
-                success: false,
-                message: `Invalid hand: Selected cards do not form a valid ${roundRule.description}`
-            };
-        } else {
-            // After initial hand - can open any valid set or run
-            if (selectedCards.length < 3) {
-                return {
-                    success: false,
-                    message: 'New hands must contain at least 3 cards'
-                };
-            }
-
-            // Check if it's a valid set or run
-            if (GameState.validateSet(selectedCards, selectedCards.length) || 
-                GameState.validateRun(selectedCards, selectedCards.length)) {
-                this.tableCards.push([...selectedCards]);
-                this.hands[playerName] = remainingHand;
-                return {
-                    success: true,
-                    message: 'New hand opened successfully'
-                };
-            }
-
-            return {
-                success: false,
-                message: 'Cards must form either a valid set or run'
+                success: true,
+                message: 'New hand opened successfully'
             };
         }
+
+        return {
+            success: false,
+            message: 'Cards must form either a valid set or run'
+        };
     }
 
     validateAdditionalHand(selectedCards, targetHandIndex = null) {
@@ -386,61 +354,57 @@ class GameState {
             return false;
         }
         
-        // Get the value of the first card
-        const firstValue = cards[0].charAt(0);
-        console.log('First card value:', firstValue);
+        // Filter out jokers first
+        const jokers = cards.filter(card => card === 'R').length;
+        const nonJokerCards = cards.filter(card => card !== 'R');
         
-        // Check if all cards have the same value but different suits
-        const suits = new Set();
-        for (const card of cards) {
-            const value = card.charAt(0);
-            const suit = card.charAt(1);
-            
-            // Handle 10 as a special case
-            if (card.startsWith('10')) {
-                if ('10' !== firstValue) {
-                    console.log('Set invalid: 10 mismatch with', firstValue);
-                    return false;
-                }
-                suits.add(card.charAt(2));
-            } else {
-                if (value !== firstValue) {
-                    console.log('Set invalid: value mismatch', value, '≠', firstValue);
-                    return false;
-                }
-                suits.add(suit);
-            }
+        // All jokers is valid
+        if (nonJokerCards.length === 0) {
+            console.log('Set valid: all jokers');
+            return true;
         }
         
-        // Check if number of unique suits equals number of cards
-        const isValid = suits.size === cards.length;
-        console.log('Set validation result:', isValid, 'Unique suits:', Array.from(suits));
+        // Get the value of the first non-joker card
+        const firstCard = nonJokerCards[0];
+        const value = firstCard.startsWith('10') ? '10' : firstCard.charAt(0);
+        const suits = new Set(nonJokerCards.map(card => 
+            card.charAt(card.startsWith('10') ? 2 : 1)
+        ));
+        
+        // Check if non-joker cards form a complete set
+        if (suits.size === nonJokerCards.length && nonJokerCards.every(card => 
+            (card.startsWith('10') && value === '10') || (!card.startsWith('10') && card.charAt(0) === value))) {
+            console.log('Found complete set with extra joker, should trigger joker reward instead');
+            return false;
+        }
+        
+        const isValid = suits.size === nonJokerCards.length;
+        console.log('Set validation result:', isValid, 'Unique suits:', Array.from(suits), 'Jokers:', jokers);
         return isValid;
     }
 
     isValidRun(cards) {
-        console.log('Validating run:', cards);
-        if (cards.length < 3) {
-            console.log('Run invalid: less than 3 cards');
-            return false;
-        }
+        if (cards.length < 3) return false;
         
-        // Get the suit of the first card
-        const suit = cards[0].charAt(cards[0].startsWith('10') ? 2 : 1);
-        console.log('Run suit:', suit);
+        // Filter out jokers (R) and count them
+        const jokers = cards.filter(card => card === 'R').length;
+        const nonJokerCards = cards.filter(card => card !== 'R');
         
-        // Check if all cards have the same suit
-        for (const card of cards) {
+        // All jokers is valid
+        if (nonJokerCards.length === 0) return true;
+        
+        // Get the suit of the first non-joker card
+        const suit = nonJokerCards[0].charAt(nonJokerCards[0].startsWith('10') ? 2 : 1);
+        
+        // Check if all non-joker cards have the same suit
+        for (const card of nonJokerCards) {
             const cardSuit = card.charAt(card.startsWith('10') ? 2 : 1);
-            if (cardSuit !== suit) {
-                console.log('Run invalid: suit mismatch', cardSuit, '≠', suit);
-                return false;
-            }
+            if (cardSuit !== suit) return false;
         }
         
         // Helper function to convert card values to numbers
         const getValues = (aceHigh) => {
-            return cards.map(card => {
+            return nonJokerCards.map(card => {
                 if (card.startsWith('10')) return 10;
                 const value = card.charAt(0);
                 if (value === 'A') return aceHigh ? 14 : 1;
@@ -451,40 +415,16 @@ class GameState {
             }).sort((a, b) => a - b);
         };
 
-        // Try with Ace as low (1)
-        const lowValues = getValues(false);
-        console.log('Card values (Ace low):', lowValues);
-        let isValidLow = true;
-        for (let i = 1; i < lowValues.length; i++) {
-            if (lowValues[i] !== lowValues[i-1] + 1) {
-                console.log('Non-consecutive values found with Ace low:', lowValues[i-1], 'and', lowValues[i]);
-                isValidLow = false;
-                break;
+        // Try both Ace positions
+        const validateSequence = (values) => {
+            let jokersNeeded = 0;
+            for (let i = 1; i < values.length; i++) {
+                jokersNeeded += values[i] - values[i-1] - 1;
             }
-        }
-        if (isValidLow) {
-            console.log('Valid run found with Ace low');
-            return true;
-        }
+            return jokersNeeded <= jokers;
+        };
 
-        // Try with Ace as high (14)
-        const highValues = getValues(true);
-        console.log('Card values (Ace high):', highValues);
-        let isValidHigh = true;
-        for (let i = 1; i < highValues.length; i++) {
-            if (highValues[i] !== highValues[i-1] + 1) {
-                console.log('Non-consecutive values found with Ace high:', highValues[i-1], 'and', highValues[i]);
-                isValidHigh = false;
-                break;
-            }
-        }
-        
-        if (isValidHigh) {
-            console.log('Valid run found with Ace high');
-        } else {
-            console.log('No valid run found with either Ace high or low');
-        }
-        return isValidHigh;
+        return validateSequence(getValues(false)) || validateSequence(getValues(true));
     }
     
     
@@ -543,6 +483,7 @@ class GameState {
 
     calculateHandScore(hand) {
         return hand.reduce((score, card) => {
+            if (card === 'R') return score + 25; // Joker value
             const value = card.charAt(0);
             if (value === 'A') return score + 11;
             if (value === 'J' || value === 'Q' || value === 'K' || value === '1') return score + 10;
@@ -552,41 +493,77 @@ class GameState {
 
     static validateSet(cards, size) {
         console.log('Validating set:', cards, 'Expected size:', size);
+
+        // First check if we have a complete set (all 4 suits) plus a joker
+        const jokers = cards.filter(card => card === 'R').length;
+        const nonJokerCards = cards.filter(card => card !== 'R');
         
-        if (cards.length !== size) {
-            console.log('Invalid set length:', cards.length, 'Expected:', size);
+        if (jokers > 0) {
+            // Check if non-joker cards form a complete set
+            const firstCard = nonJokerCards[0];
+            const value = firstCard.startsWith('10') ? '10' : firstCard.charAt(0);
+            const suits = new Set(nonJokerCards.map(card => 
+                card.charAt(card.startsWith('10') ? 2 : 1)
+            ));
+            
+            if (suits.size === 4 && nonJokerCards.every(card => 
+                (card.startsWith('10') && value === '10') || (!card.startsWith('10') && card.charAt(0) === value))) {
+                console.log('Found complete set with extra joker, should trigger joker reward instead');
+                return false;
+            }
+        }
+
+        // Base case: if we've validated all cards needed
+        if (size === 0) {
+            console.log('Size is 0, validation successful');
+            return true;
+        }
+        if (cards.length < size) {
+            console.log('Not enough cards:', cards.length, 'Need:', size);
             return false;
         }
+
+        // Find first joker
+        const jokerIndex = cards.findIndex(card => card === 'R');
+        console.log('Checking for joker:', jokerIndex !== -1 ? 'Found at index ' + jokerIndex : 'Not found');
         
-        // Check if all values are the same
-        const values = cards.map(card => card.charAt(0));
-        console.log('Card values:', values);
-        
-        const allSameValue = values.every(v => v === values[0]);
-        if (!allSameValue) {
-            console.log('Values are not all the same');
-            return false;
+        // If we found a joker, remove it and validate the rest with reduced size
+        if (jokerIndex !== -1) {
+            const remainingCards = [...cards];
+            remainingCards.splice(jokerIndex, 1);
+            console.log('Removing joker and recursively validating remaining cards:', remainingCards, 'New size:', size - 1);
+            return this.validateSet(remainingCards, size - 1);
         }
+
+        // No jokers, proceed with normal set validation
+        // Get the value of the first card, handling 10 specially
+        const firstCard = cards[0];
+        const firstValue = firstCard.startsWith('10') ? '10' : firstCard.charAt(0);
+        console.log('No jokers found, checking set with first value:', firstValue);
         
-        // Check for duplicate suits
-        const suits = cards.map(card => {
-            // Handle 10 as a special case
-            if (card.startsWith('10')) return card.charAt(2);
-            return card.charAt(1);
-        });
-        console.log('Card suits:', suits);
-        
-        // If there are any duplicate suits, the set is invalid
-        const uniqueSuits = new Set(suits);
-        console.log('Unique suits:', Array.from(uniqueSuits));
-        
-        if (uniqueSuits.size !== cards.length) {
-            console.log('Duplicate suits found');
-            return false;
+        const suits = new Set();
+
+        // Check all cards have same value but different suits
+        for (const card of cards) {
+            if (card.startsWith('10')) {
+                if (firstValue !== '10') {
+                    console.log('Value mismatch with 10:', { cardValue: '10', firstValue });
+                    return false;
+                }
+                suits.add(card.charAt(2));
+            } else {
+                const value = card.charAt(0);
+                if (value !== firstValue) {
+                    console.log('Value mismatch:', { cardValue: value, firstValue });
+                    return false;
+                }
+                suits.add(card.charAt(1));
+            }
         }
-        
-        console.log('Valid set found');
-        return true;
+
+        const isValid = suits.size === cards.length;
+        console.log('Set validation result:', isValid, 'Unique suits:', Array.from(suits), 'Jokers:', jokers);
+        return isValid;
     }
 
     static validateRun(cards, size) {
@@ -816,6 +793,272 @@ class GameState {
         
         // Initialize the game state
         this.initializeGame();
+    }
+
+    // Add this helper method to check if a card can replace a joker in a set
+    canReplaceJokerInSet(existingSet, newCard) {
+        console.log('Checking if card can replace joker:', { existingSet, newCard });
+        
+        // If no joker in the set, can't replace
+        if (!existingSet.includes('R')) {
+            console.log('No joker found in set, cannot replace');
+            return false;
+        }
+
+        // Get the value we're looking for
+        const nonJokerCards = existingSet.filter(card => card !== 'R');
+        const targetValue = nonJokerCards[0].charAt(0);
+        console.log('Target value from existing set:', targetValue);
+        
+        // Check if new card matches the value
+        const newValue = newCard.charAt(0);
+        if (newCard.startsWith('10')) {
+            if (targetValue !== '10') {
+                console.log('Value mismatch for 10:', { targetValue, newValue });
+                return false;
+            }
+        } else if (newValue !== targetValue) {
+            console.log('Value mismatch:', { targetValue, newValue });
+            return false;
+        }
+
+        // Check if this suit isn't already in the set
+        const existingSuits = new Set(nonJokerCards.map(card => 
+            card.charAt(card.startsWith('10') ? 2 : 1)
+        ));
+        const newSuit = newCard.charAt(newCard.startsWith('10') ? 2 : 1);
+        
+        console.log('Checking suits:', {
+            existingSuits: Array.from(existingSuits),
+            newSuit,
+            suitAlreadyExists: existingSuits.has(newSuit)
+        });
+
+        return !existingSuits.has(newSuit);
+    }
+
+    // Modify the addToTableCards method to handle joker replacement
+    addToTableCards(playerName, selectedCards, targetSetIndex) {
+        console.log('Attempting to add cards to table:', {
+            playerName,
+            selectedCards,
+            targetSetIndex
+        });
+
+        if (targetSetIndex !== undefined) {
+            const targetSet = this.tableCards[targetSetIndex];
+            console.log('Target set found:', targetSet);
+            
+            // First check if adding this card would complete a set of all suits
+            if (selectedCards.length === 1 && targetSet.includes('R')) {
+                const newCard = selectedCards[0];
+                const allCardsInSet = [...targetSet.filter(card => card !== 'R'), newCard];
+                
+                console.log('Checking if set would be complete:', allCardsInSet);
+                
+                // Check if we have all suits of the same value
+                const value = allCardsInSet[0].charAt(0);
+                const suits = new Set(allCardsInSet.map(card => 
+                    card.charAt(card.startsWith('10') ? 2 : 1)
+                ));
+                
+                // If we have all 4 suits of the same value
+                if (suits.size === 4 && allCardsInSet.every(card => 
+                    card.startsWith(value) || (value === '1' && card.startsWith('10')))) {
+                    console.log('Set would be complete with all suits, removing joker');
+                    
+                    // Remove card from player's hand
+                    const cardIndex = this.hands[playerName].indexOf(newCard);
+                    this.hands[playerName].splice(cardIndex, 1);
+                    
+                    // Remove joker from set and give it to player
+                    const jokerIndex = targetSet.indexOf('R');
+                    targetSet.splice(jokerIndex, 1);
+                    this.hands[playerName].push('R');
+                    
+                    // Add the new card to the set
+                    targetSet.push(newCard);
+                    
+                    console.log('Completed set operation:', {
+                        updatedSet: targetSet,
+                        playerHand: this.hands[playerName]
+                    });
+                    
+                    return true;
+                }
+                
+                // If not complete, proceed with normal joker replacement check
+                if (this.canReplaceJokerInSet(targetSet, selectedCards[0])) {
+                    console.log('Card can replace joker, performing swap');
+                    
+                    // Replace the joker with the new card
+                    const jokerIndex = targetSet.indexOf('R');
+                    const newCard = selectedCards[0];
+                    
+                    // Remove card from player's hand
+                    const cardIndex = this.hands[playerName].indexOf(newCard);
+                    this.hands[playerName].splice(cardIndex, 1);
+                    
+                    // Add joker to player's hand
+                    this.hands[playerName].push('R');
+                    
+                    // Replace joker in the set with the new card
+                    targetSet[jokerIndex] = newCard;
+                    
+                    console.log('Swap completed:', {
+                        updatedSet: targetSet,
+                        playerHand: this.hands[playerName]
+                    });
+                    
+                    return true;
+                } else {
+                    console.log('Card cannot replace joker, proceeding with normal add');
+                }
+            }
+            
+            // When adding to existing set
+            const existingSet = this.tableCards[targetSetIndex];
+            const combinedCards = [...existingSet, ...selectedCards];
+            
+            // First check for complete set with joker case
+            const jokers = combinedCards.filter(card => card === 'R').length;
+            const nonJokerCards = combinedCards.filter(card => card !== 'R');
+
+            if (jokers > 0 && nonJokerCards.length > 0) {
+                const firstCard = nonJokerCards[0];
+                const value = firstCard.startsWith('10') ? '10' : firstCard.charAt(0);
+                const suits = new Set(nonJokerCards.map(card => 
+                    card.charAt(card.startsWith('10') ? 2 : 1)
+                ));
+                
+                // Check if we have a complete set (all suits of same value)
+                if (suits.size === 4 && nonJokerCards.every(card => 
+                    (card.startsWith('10') && value === '10') || (!card.startsWith('10') && card.charAt(0) === value))) {
+                    console.log('Complete set found with joker, rewarding joker to player');
+                    
+                    // Add only non-joker cards to table
+                    this.tableCards[targetSetIndex] = [...nonJokerCards];
+                    
+                    // Remove selected cards from hand but add joker back
+                    this.hands[playerName] = nonJokerCards;
+                    this.hands[playerName].push('R');
+                    
+                    return {
+                        success: true,
+                        message: 'Card added to set with joker reward'
+                    };
+                }
+            }
+
+            // If not a complete set with joker, proceed with normal validation
+            if (GameState.validateSet(combinedCards, combinedCards.length) || 
+                GameState.validateRun(combinedCards, combinedCards.length)) {
+                // Update the existing set with combined cards
+                this.tableCards[targetSetIndex] = combinedCards;
+                this.hands[playerName] = nonJokerCards;
+                
+                return {
+                    success: true,
+                    message: 'Card added to set successfully'
+                };
+            }
+        }
+
+        // ... rest of the method ...
+    }
+
+    addCardsToTable(playerName, selectedCards) {
+        console.log('Adding cards to table:', { playerName, selectedCards });
+
+        // First check if these cards form a complete set with an extra joker
+        const jokers = selectedCards.filter(card => card === 'R').length;
+        const nonJokerCards = selectedCards.filter(card => card !== 'R');
+        
+        if (jokers > 0) {
+            const value = nonJokerCards[0].charAt(0);
+            const suits = new Set(nonJokerCards.map(card => 
+                card.charAt(card.startsWith('10') ? 2 : 1)
+            ));
+            
+            if (suits.size === 4 && nonJokerCards.every(card => 
+                card.startsWith(value) || (value === '1' && card.startsWith('10')))) {
+                console.log('Complete set found with joker, giving joker to player');
+                
+                // Add only the non-joker cards to the table
+                this.tableCards.push(nonJokerCards);
+                
+                // Remove all selected cards from player's hand
+                selectedCards.forEach(card => {
+                    const index = this.hands[playerName].indexOf(card);
+                    if (index !== -1) {
+                        this.hands[playerName].splice(index, 1);
+                    }
+                });
+                
+                // Give the joker back to the player
+                this.hands[playerName].push('R');
+                
+                console.log('Completed operation:', {
+                    addedSet: nonJokerCards,
+                    playerHand: this.hands[playerName]
+                });
+                
+                return true;
+            }
+        }
+
+        // If not a complete set with joker, proceed with normal validation
+        // ... rest of existing addCardsToTable logic ...
+    }
+
+    openHand(playerName, selectedCards) {
+        console.log('Opening hand:', { playerName, selectedCards });
+
+        // First check if these cards form a complete set with an extra joker
+        const jokers = selectedCards.filter(card => card === 'R').length;
+        const nonJokerCards = selectedCards.filter(card => card !== 'R');
+        
+        if (jokers > 0) {
+            const firstCard = nonJokerCards[0];
+            const value = firstCard.startsWith('10') ? '10' : firstCard.charAt(0);
+            const suits = new Set(nonJokerCards.map(card => 
+                card.charAt(card.startsWith('10') ? 2 : 1)
+            ));
+            
+            // Check if we have a complete set (all suits of same value)
+            if (suits.size === 4 && nonJokerCards.every(card => 
+                (card.startsWith('10') && value === '10') || (!card.startsWith('10') && card.charAt(0) === value))) {
+                console.log('Complete set found with joker, rewarding joker to player');
+                
+                // Remove all cards from player's hand
+                selectedCards.forEach(card => {
+                    const index = this.hands[playerName].indexOf(card);
+                    if (index !== -1) {
+                        this.hands[playerName].splice(index, 1);
+                    }
+                });
+                
+                // Add only non-joker cards to table
+                this.tableCards.push(nonJokerCards);
+                
+                // Return joker to player's hand
+                this.hands[playerName].push('R');
+                
+                console.log('Completed joker reward:', {
+                    tableCards: this.tableCards,
+                    playerHand: this.hands[playerName]
+                });
+                
+                return true;
+            }
+        }
+
+        // If not a complete set with joker, proceed with normal validation
+        if (!this.validateSet(selectedCards)) {
+            // ... rest of existing validation logic ...
+        }
+        
+        // ... rest of the method ...
     }
 }
 

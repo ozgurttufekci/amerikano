@@ -438,6 +438,11 @@ function GamePage() {
         setDragOverIndex(null);
     };
 
+    // Add this helper function
+    const displayCard = (card) => {
+        return card === 'R' ? '🃏' : card;
+    };
+
     return (
         <div style={{ padding: '18px', position: 'relative' }}>
             {errorMessage && (
@@ -840,7 +845,7 @@ function GamePage() {
                                                             textAlign: 'center'
                                                         }}
                                                     >
-                                                        {card}
+                                                        {displayCard(card)}
                                                     </div>
                                                 ))}
                                             </div>
@@ -959,7 +964,7 @@ function GamePage() {
                                             }}
                                         >
                                             {gameState?.discardPile?.length > 0 
-                                                ? gameState.discardPile[gameState.discardPile.length - 1] 
+                                                ? displayCard(gameState.discardPile[gameState.discardPile.length - 1])
                                                 : 'Empty'}
                                         </div>
                                     </div>
@@ -1079,7 +1084,7 @@ function GamePage() {
                                                         justifyContent: 'center'
                                                     }}
                                                 >
-                                                    {card}
+                                                    {displayCard(card)}
                                                 </button>
                                             </div>
                                         ))}

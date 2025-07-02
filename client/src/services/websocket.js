@@ -1,3 +1,5 @@
+import { currentConfig } from '../config.js';
+
 class WebSocketService {
     constructor() {
         this.socket = null;
@@ -7,12 +9,15 @@ class WebSocketService {
         this.connectionListeners = new Set();
         this.debug = true; // Enable debug mode
         this.isConnected = false;
+        
+        // Get server URL from configuration
+        this.serverUrl = currentConfig.websocketUrl;
     }
 
     connect() {
         if (!this.socket || this.socket.readyState === WebSocket.CLOSED) {
             this.log("Creating new WebSocket connection...");
-            this.socket = new WebSocket('ws://localhost:8080');
+            this.socket = new WebSocket(this.serverUrl);
             
             this.socket.onopen = () => {
                 this.log("WebSocket connection OPENED");

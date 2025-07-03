@@ -4,7 +4,7 @@ const config = {
     websocketUrl: 'ws://localhost:8080'
   },
   production: {
-    // Replace this with your actual production URL when deployed
+    // Railway deployment URL - Railway handles port mapping automatically
     websocketUrl: 'wss://amerikano-production.up.railway.app'
   }
 };

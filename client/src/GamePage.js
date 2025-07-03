@@ -841,8 +841,12 @@ function GamePage() {
                                                             borderRadius: '8px',
                                                             backgroundColor: 'white',
                                                             color: card.includes('♥') || card.includes('♦') ? 'red' : 'black',
-                                                            minWidth: '40px',
-                                                            textAlign: 'center'
+                                                            width: '60px',
+                                                            textAlign: 'center',
+                                                            boxSizing: 'border-box',
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            justifyContent: 'center'
                                                         }}
                                                     >
                                                         {displayCard(card)}
@@ -960,7 +964,11 @@ function GamePage() {
                                                     const topCard = gameState?.discardPile?.[gameState.discardPile.length - 1];
                                                     return topCard && (topCard.includes('♥') || topCard.includes('♦')) ? 'red' : 'black';
                                                 })(),
-                                                minWidth: '40px'
+                                                width: '60px',
+                                                boxSizing: 'border-box',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center'
                                             }}
                                         >
                                             {gameState?.discardPile?.length > 0 
@@ -1064,7 +1072,7 @@ function GamePage() {
                                                             ? '2px solid #4CAF50' 
                                                             : '1px solid #ccc',
                                                         borderRadius: '8px',
-                                                        minWidth: '60px',
+                                                        width: '60px',
                                                         backgroundColor: originalIndex === lastDrawnCardIndex 
                                                             ? '#fff3cd' 
                                                             : selectedCards.includes(originalIndex)

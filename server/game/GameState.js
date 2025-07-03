@@ -12,7 +12,7 @@ class GameState {
         this.openedHands = new Set();
         this.gamePhase = "draw"; // draw, play, discard
         this.tableCards = []; // Initialize as empty array instead of object
-        this.justOpenedInitialHand = false;
+        this.justOpenedInitialHand = null; // Track which player just opened their initial hand
         this.initializeGame();
     }
 
@@ -37,7 +37,7 @@ class GameState {
         this.shuffleDeck();
         this.dealCards();
         this.discardPile = [this.deck.pop()];
-        this.justOpenedInitialHand = false;
+        this.justOpenedInitialHand = null;
     }
 
     createDeck() {
@@ -82,6 +82,8 @@ class GameState {
     nextTurn() {
         this.currentPlayerIndex = (this.currentPlayerIndex + 1) % this.players.length;
         this.gamePhase = "draw";
+        // Reset the justOpenedInitialHand flag when turn changes
+        this.justOpenedInitialHand = null;
     }
 
     drawCard(playerName, fromDiscard = false) {
@@ -113,7 +115,7 @@ class GameState {
         this.gamePhase = "draw";
         
         // Reset the justOpenedInitialHand flag when discarding
-        this.justOpenedInitialHand = false;
+        this.justOpenedInitialHand = null;
 
         if (this.hands[playerName].length === 0) {
             this.completeRound();
@@ -193,7 +195,7 @@ class GameState {
         }
 
         // If player just opened their initial hand, they must discard
-        if (this.justOpenedInitialHand) {
+        if (this.justOpenedInitialHand === playerName) {
             return {
                 success: false,
                 message: 'You must discard after opening your initial hand'
@@ -221,6 +223,51 @@ class GameState {
             };
         }
 
+        // If targetHandIndex is provided, we're adding to an existing hand
+        if (targetHandIndex !== null) {
+            console.log('Adding cards to existing hand at index:', targetHandIndex);
+            const targetSet = this.tableCards[targetHandIndex];
+            const combinedCards = [...targetSet, ...selectedCards];
+            
+            // Check if the combined cards form a valid set or run
+            if (GameState.validateSet(combinedCards, combinedCards.length) || 
+                GameState.validateRun(combinedCards, combinedCards.length)) {
+                
+                // Update the existing set with sorted combined cards
+                const sortedCombinedCards = this.sortCards(combinedCards);
+                this.tableCards[targetHandIndex] = sortedCombinedCards;
+                this.hands[playerName] = remainingHand;
+                
+                return {
+                    success: true,
+                    message: 'Cards added to existing hand successfully'
+                };
+            } else {
+                return {
+                    success: false,
+                    message: 'Cards must form a valid set or run when combined with the existing hand'
+                };
+            }
+        }
+
+        // If targetHandIndex is null, we're opening a new hand
+        // Check if this is the player's initial hand opening
+        const isInitialHand = !this.openedHands.has(playerName);
+        
+        if (isInitialHand) {
+            // For initial hand opening, validate against round-specific rules
+            const roundRule = GameState.ROUND_RULES[this.currentRound];
+            if (roundRule && roundRule.validate) {
+                const isValidForRound = roundRule.validate(selectedCards);
+                if (!isValidForRound) {
+                    return {
+                        success: false,
+                        message: `Initial hand must follow round ${this.currentRound} rules: ${roundRule.description}`
+                    };
+                }
+            }
+        }
+        
         // First check for complete set with joker case
         const jokers = selectedCards.filter(card => card === 'R').length;
         const nonJokerCards = selectedCards.filter(card => card !== 'R');
@@ -237,8 +284,9 @@ class GameState {
                 (card.startsWith('10') && value === '10') || (!card.startsWith('10') && card.charAt(0) === value))) {
                 console.log('Complete set found with joker, rewarding joker to player');
                 
-                // Add only non-joker cards to table
-                this.tableCards.push([...nonJokerCards]);
+                // Add only non-joker cards to table (sorted)
+                const sortedNonJokerCards = this.sortCards([...nonJokerCards]);
+                this.tableCards.push(sortedNonJokerCards);
                 
                 // Remove selected cards from hand but add joker back
                 this.hands[playerName] = remainingHand;
@@ -246,7 +294,7 @@ class GameState {
                 
                 // Mark hand as opened
                 this.openedHands.add(playerName);
-                this.justOpenedInitialHand = true;
+                this.justOpenedInitialHand = playerName;
                 
                 return {
                     success: true,
@@ -258,12 +306,14 @@ class GameState {
         // If not a complete set with joker, proceed with normal validation
         if (GameState.validateSet(selectedCards, selectedCards.length) || 
             GameState.validateRun(selectedCards, selectedCards.length)) {
-            this.tableCards.push([...selectedCards]);
+            // Sort the cards before adding to table
+            const sortedCards = this.sortCards([...selectedCards]);
+            this.tableCards.push(sortedCards);
             this.hands[playerName] = remainingHand;
             
             // Mark hand as opened
             this.openedHands.add(playerName);
-            this.justOpenedInitialHand = true;
+            this.justOpenedInitialHand = playerName;
             
             return {
                 success: true,
@@ -758,9 +808,20 @@ class GameState {
             }
         });
 
+        const currentPlayer = this.getCurrentPlayer();
+        const isYourTurn = currentPlayer === playerName;
+        
+        console.log('getGameState debug:', {
+            playerName,
+            currentPlayer,
+            isYourTurn,
+            players: this.players,
+            currentPlayerIndex: this.currentPlayerIndex
+        });
+
         return {
             currentRound: this.currentRound,
-            currentPlayer: this.getCurrentPlayer(),
+            currentPlayer: currentPlayer,
             hand: this.hands[playerName],
             discardPile: this.discardPile,
             scores: this.scores,
@@ -768,7 +829,7 @@ class GameState {
             tableCards: this.tableCards, // Now sends array of arrays directly
             handOpened: this.openedHands.has(playerName),
             gamePhase: this.gamePhase,
-            isYourTurn: this.getCurrentPlayer() === playerName,
+            isYourTurn: isYourTurn,
             players: this.players,
             otherPlayersHandSizes
         };

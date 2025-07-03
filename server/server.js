@@ -232,8 +232,15 @@ function handleStartGame(ws, data) {
         return;
     }
 
+    console.log('Starting game with players:', game.state.players);
+    console.log('Current player index before start:', game.state.currentPlayerIndex);
+    console.log('Current player before start:', game.state.getCurrentPlayer());
+
     // Initialize game with the specified starting round
     game.state.initializeGameWithRound(data.startingRound || 1);
+
+    console.log('Current player index after start:', game.state.currentPlayerIndex);
+    console.log('Current player after start:', game.state.getCurrentPlayer());
 
     // Send game started message to all players
     game.connections.forEach((playerWs) => {

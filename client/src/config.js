@@ -5,7 +5,7 @@ const config = {
   },
   production: {
     // Replace this with your actual production URL when deployed
-    websocketUrl: 'wss://your-app-name.railway.app'
+    websocketUrl: 'wss://amerikano-production.up.railway.app'
   }
 };
 

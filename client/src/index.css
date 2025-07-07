@@ -12,9 +12,14 @@ code {
     monospace;
 }
 
-/* Simple clockwise rotation for left player only */
+/* Simple clockwise rotation for index 1 */
 .player-rotate-clockwise {
   transform: rotate(90deg);
+}
+
+/* Simple counterclockwise rotation for index 2 */
+.player-rotate-counterclockwise {
+  transform: rotate(-90deg);
 }
 
 /* Mobile-specific improvements - only affects phones */

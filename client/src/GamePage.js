@@ -694,11 +694,10 @@ function GamePage() {
                             <CurrentPlayerIndicator 
                                 isActive={getRotatedPositions()[0] && getRotatedPositions()[0] === gameState.currentPlayer} 
                             />
-                            <div className="player-rotate-clockwise" style={{
+                            <div style={{
                                 textAlign: 'center',
                                 padding: '10px',
                                 borderRadius: '8px',
-                                fontSize: '12px',
                                 ...getHighlightStyle(getRotatedPositions()[0] && getRotatedPositions()[0] === gameState.currentPlayer)
                             }}>
                                 <div style={{ fontSize: '10px', color: '#999', marginBottom: '2px' }}>INDEX 0</div>
@@ -719,10 +718,11 @@ function GamePage() {
                             <CurrentPlayerIndicator 
                                 isActive={getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer} 
                             />
-                            <div style={{
+                            <div className="player-rotate-clockwise" style={{
                                 textAlign: 'center',
                                 padding: '10px',
                                 borderRadius: '8px',
+                                fontSize: '12px',
                                 ...getHighlightStyle(getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer)
                             }}>
                                 <div style={{ fontSize: '10px', color: '#999', marginBottom: '2px' }}>INDEX 1</div>
@@ -883,10 +883,11 @@ function GamePage() {
                             <CurrentPlayerIndicator 
                                 isActive={getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer} 
                             />
-                            <div style={{
+                            <div className="player-rotate-counterclockwise" style={{
                                 textAlign: 'center',
                                 padding: '10px',
                                 borderRadius: '8px',
+                                fontSize: '12px',
                                 ...getHighlightStyle(getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer)
                             }}>
                                 <div style={{ fontSize: '10px', color: '#999', marginBottom: '2px' }}>INDEX 2</div>

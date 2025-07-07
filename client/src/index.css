@@ -14,7 +14,7 @@ code {
 
 /* Rotated player names - works on both desktop and mobile */
 .player-rotate-clockwise {
-  transform: rotate(90deg);
+  transform: translateY(-50%) rotate(90deg);
   transform-origin: center;
   writing-mode: vertical-rl;
   text-orientation: mixed;
@@ -22,11 +22,10 @@ code {
   position: absolute;
   left: -20px;
   top: 50%;
-  transform: translateY(-50%) rotate(90deg);
 }
 
 .player-rotate-counterclockwise {
-  transform: rotate(-90deg);
+  transform: translateY(-50%) rotate(-90deg);
   transform-origin: center;
   writing-mode: vertical-rl;
   text-orientation: mixed;
@@ -34,7 +33,6 @@ code {
   position: absolute;
   right: -20px;
   top: 50%;
-  transform: translateY(-50%) rotate(-90deg);
 }
 
 /* Compact player containers - works on both desktop and mobile */

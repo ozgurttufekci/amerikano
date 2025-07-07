@@ -609,24 +609,24 @@ function GamePage() {
             </style>
 
             <div className="mobile-container" style={{ 
-                padding: '18px',
+                padding: '12px',
                 maxWidth: '1440px',
                 margin: '0 auto',
                 fontFamily: 'Arial, sans-serif',
                 display: 'flex',
-                gap: '18px'
+                gap: '8px'
             }}>
                 <div style={{
                     flex: '1',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '18px'
+                    gap: '8px'
                 }}>
                     <div className="mobile-nav" style={{
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        padding: '14px',
+                        padding: '8px',
                         backgroundColor: '#f8f9fa',
                         borderRadius: '7px'
                     }}>
@@ -673,8 +673,8 @@ function GamePage() {
                             <h2 className="mobile-text-large" style={{ margin: '0', fontSize: '20px' }}>
                                 Round {gameState?.currentRound || 1}: {ROUND_DESCRIPTIONS[gameState?.currentRound || 1] || ''}
                             </h2>
-                            <p className="mobile-text-medium" style={{ margin: '5px 0', color: '#666', fontSize: '13px' }}>Playing as: {localStorage.getItem("playerName")}</p>
-                            <p className="mobile-text-medium" style={{ margin: '5px 0', fontSize: '13px' }}>
+                            <p className="mobile-text-medium" style={{ margin: '2px 0', color: '#666', fontSize: '13px' }}>Playing as: {localStorage.getItem("playerName")}</p>
+                            <p className="mobile-text-medium" style={{ margin: '2px 0', fontSize: '13px' }}>
                                 Current Player: {gameState?.currentPlayer || ''} 
                                 ({gameState?.gamePhase === 'draw' ? 'Draw Phase' : 'Play Phase'})
                             </p>

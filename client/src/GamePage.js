@@ -700,6 +700,8 @@ function GamePage() {
 
                     <div className="mobile-game-grid" style={{ 
                         display: 'grid',
+                        gridTemplateColumns: '80px 4fr 80px',
+                        gridTemplateRows: 'auto 1fr auto',
                         gap: '2px'
                     }}>
                         <div></div>
@@ -1149,6 +1151,8 @@ function GamePage() {
                                 </div>)}                     
                             </div>                           
                         </div>
+                        
+                        <div></div>
                     </div>
                 </div>
 

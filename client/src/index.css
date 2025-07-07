@@ -13,7 +13,7 @@ code {
 }
 
 /* Rotated player names - works on both desktop and mobile */
-.player-rotate-clockwise {
+.player-container-left .player-rotate-clockwise {
   transform: translateY(-50%) rotate(90deg);
   transform-origin: center;
   writing-mode: vertical-rl;
@@ -24,7 +24,7 @@ code {
   top: 50%;
 }
 
-.player-rotate-counterclockwise {
+.player-container-right .player-rotate-counterclockwise {
   transform: translateY(-50%) rotate(-90deg);
   transform-origin: center;
   writing-mode: vertical-rl;

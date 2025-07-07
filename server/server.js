@@ -133,7 +133,12 @@ wss.on("connection", (ws) => {
 function handleCreateGame(ws, data) {
     log("Creating new game for player:", data);
     
-    const sessionId = Math.random().toString(36).substring(2, 9);
+    // Generate 4-character uppercase-only game ID
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let sessionId = '';
+    for (let i = 0; i < 4; i++) {
+        sessionId += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
     const gameState = new GameState(sessionId, [data.playerName]);
 
     // Store game state

@@ -241,4 +241,48 @@ code {
     font-size: 12px !important;
     padding: 6px 8px !important;
   }
+  
+  /* Rotated player names */
+  .player-rotate-clockwise {
+    transform: rotate(90deg) !important;
+    transform-origin: center !important;
+    writing-mode: vertical-rl !important;
+    text-orientation: mixed !important;
+    white-space: nowrap !important;
+    position: absolute !important;
+    left: -20px !important;
+    top: 50% !important;
+    transform: translateY(-50%) rotate(90deg) !important;
+  }
+  
+  .player-rotate-counterclockwise {
+    transform: rotate(-90deg) !important;
+    transform-origin: center !important;
+    writing-mode: vertical-rl !important;
+    text-orientation: mixed !important;
+    white-space: nowrap !important;
+    position: absolute !important;
+    right: -20px !important;
+    top: 50% !important;
+    transform: translateY(-50%) rotate(-90deg) !important;
+  }
+  
+  /* Compact player containers */
+  .player-container-left {
+    position: relative !important;
+    width: 60px !important;
+    height: 100px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  
+  .player-container-right {
+    position: relative !important;
+    width: 60px !important;
+    height: 100px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
 }

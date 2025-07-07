@@ -379,26 +379,7 @@ function GamePage() {
         };
     };
 
-    const CurrentPlayerIndicator = ({ isActive }) => (
-        isActive && (
-            <div style={{
-                position: 'absolute',
-                top: '-9px',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                backgroundColor: '#4CAF50',
-                color: 'white',
-                padding: '4px 11px',
-                borderRadius: '11px',
-                fontSize: '11px',
-                fontWeight: 'bold',
-                zIndex: 1,
-                boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-            }}>
-                Current Turn
-            </div>
-        )
-    );
+
 
     const getRotatedPositions = () => {
         const storedName = localStorage.getItem("playerName");
@@ -643,18 +624,18 @@ function GamePage() {
             </style>
 
             <div className="mobile-container" style={{ 
-                padding: '12px',
+                padding: '2px',
                 maxWidth: '1440px',
                 margin: '0 auto',
                 fontFamily: 'Arial, sans-serif',
                 display: 'flex',
-                gap: '8px'
+                gap: '2px'
             }}>
                 <div style={{
                     flex: '1',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '8px'
+                    gap: '2px'
                 }}>
                     <div className="mobile-nav" style={{
                         display: 'flex',
@@ -719,14 +700,11 @@ function GamePage() {
 
                     <div className="mobile-game-grid" style={{ 
                         display: 'grid',
-                        gap: '18px'
+                        gap: '2px'
                     }}>
                         <div></div>
 
                         <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                            <CurrentPlayerIndicator 
-                                isActive={getRotatedPositions()[0] && getRotatedPositions()[0] === gameState.currentPlayer} 
-                            />
                             <div style={{
                                 textAlign: 'center',
                                 padding: '5px',
@@ -749,9 +727,6 @@ function GamePage() {
                         <div></div>
 
                         <div style={{ position: 'relative', display: 'flex', justifyContent: 'flex-start', alignItems: 'center' }}>
-                            <CurrentPlayerIndicator 
-                                isActive={getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer} 
-                            />
                             <div style={{
                                 textAlign: 'center',
                                 padding: '5px',
@@ -915,9 +890,6 @@ function GamePage() {
                         </div>
 
                         <div style={{ position: 'relative', display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
-                            <CurrentPlayerIndicator 
-                                isActive={getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer} 
-                            />
                             <div style={{
                                 textAlign: 'center',
                                 padding: '5px',
@@ -941,9 +913,6 @@ function GamePage() {
                         <div></div>
 
                         <div style={{ position: 'relative' }}>
-                            <CurrentPlayerIndicator 
-                                isActive={gameState?.isYourTurn} 
-                            />
                             <div style={{
                                 display: 'flex',
                                 flexDirection: 'column',

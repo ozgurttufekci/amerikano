@@ -446,7 +446,7 @@ function GamePage() {
     return (
         <div style={{ padding: '18px', position: 'relative' }}>
             {errorMessage && (
-                <div style={{
+                <div className="mobile-error" style={{
                     position: 'fixed',
                     top: '18px',
                     left: '50%',
@@ -492,7 +492,7 @@ function GamePage() {
             )}
 
             {disconnectedPlayer && (
-                <div style={{
+                <div className="mobile-disconnect" style={{
                     backgroundColor: '#ff5252',
                     color: 'white',
                     padding: '14px',
@@ -509,6 +509,7 @@ function GamePage() {
                     </div>
                     <button
                         onClick={handleReturnToMenu}
+                        className="mobile-full-width"
                         style={{
                             padding: '7px 14px',
                             backgroundColor: 'white',
@@ -539,7 +540,7 @@ function GamePage() {
                     zIndex: 1000,
                     animation: 'fadeIn 0.3s ease-in'
                 }}>
-                    <div style={{
+                    <div className="mobile-victory-modal" style={{
                         backgroundColor: 'white',
                         padding: '30px',
                         borderRadius: '10px',
@@ -547,7 +548,7 @@ function GamePage() {
                         boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
                         animation: 'scaleIn 0.3s ease-out'
                     }}>
-                        <h2 style={{ 
+                        <h2 className="mobile-text-large" style={{ 
                             margin: '0 0 20px 0',
                             color: '#4CAF50',
                             fontSize: '24px'
@@ -556,7 +557,7 @@ function GamePage() {
                                 ? '🎉 You Won! 🎉' 
                                 : `🎉 ${victoryState.winner} Won! 🎉`}
                         </h2>
-                        <p style={{ 
+                        <p className="mobile-text-medium" style={{ 
                             fontSize: '18px',
                             color: '#666',
                             margin: '0'
@@ -607,7 +608,7 @@ function GamePage() {
                 `}
             </style>
 
-            <div style={{ 
+            <div className="mobile-container" style={{ 
                 padding: '18px',
                 maxWidth: '1440px',
                 margin: '0 auto',
@@ -621,7 +622,7 @@ function GamePage() {
                     flexDirection: 'column',
                     gap: '18px'
                 }}>
-                    <div style={{
+                    <div className="mobile-nav" style={{
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
@@ -629,9 +630,10 @@ function GamePage() {
                         backgroundColor: '#f8f9fa',
                         borderRadius: '7px'
                     }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                        <div className="mobile-stack" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                             <button 
                                 onClick={handleReturnToMenu}
+                                className="mobile-full-width"
                                 style={{
                                     padding: '7px 14px',
                                     fontSize: '13px',
@@ -667,10 +669,10 @@ function GamePage() {
                             </div>
                         </div>
 
-                        <div style={{ textAlign: 'center' }}>
-                            <h2 style={{ margin: '0', fontSize: '20px' }}>Round {gameState?.currentRound || 1}</h2>
-                            <p style={{ margin: '5px 0', color: '#666', fontSize: '13px' }}>Playing as: {localStorage.getItem("playerName")}</p>
-                            <p style={{ margin: '5px 0', fontSize: '13px' }}>
+                        <div className="mobile-game-info" style={{ textAlign: 'center' }}>
+                            <h2 className="mobile-text-large" style={{ margin: '0', fontSize: '20px' }}>Round {gameState?.currentRound || 1}</h2>
+                            <p className="mobile-text-medium" style={{ margin: '5px 0', color: '#666', fontSize: '13px' }}>Playing as: {localStorage.getItem("playerName")}</p>
+                            <p className="mobile-text-medium" style={{ margin: '5px 0', fontSize: '13px' }}>
                                 Current Player: {gameState?.currentPlayer || ''} 
                                 ({gameState?.gamePhase === 'draw' ? 'Draw Phase' : 'Play Phase'})
                             </p>
@@ -730,7 +732,7 @@ function GamePage() {
                             </div>
                         </div>
 
-                        <div style={{
+                        <div className="mobile-table" style={{
                             padding: '18px',
                             backgroundColor: '#f0f8ff',
                             borderRadius: '7px',
@@ -738,7 +740,7 @@ function GamePage() {
                             display: 'flex',
                             flexDirection: 'column'
                         }}>
-                            <h3 style={{ margin: '0 0 9px 0', textAlign: 'center', fontSize: '16px' }}>Table</h3>
+                            <h3 className="mobile-text-medium" style={{ margin: '0 0 9px 0', textAlign: 'center', fontSize: '16px' }}>Table</h3>
                             <div 
                                 onClick={() => {
                                     if (canOpenInitialHand() || canOpenNewHand()) {
@@ -834,6 +836,7 @@ function GamePage() {
                                                 {hand.map((card, cardIndex) => (
                                                     <div
                                                         key={`card-${handIndex}-${cardIndex}`}
+                                                        className="mobile-hand-card"
                                                         style={{
                                                             padding: '20px',
                                                             fontSize: '18px',
@@ -906,15 +909,16 @@ function GamePage() {
                                 borderRadius: '8px',
                                 ...getHighlightStyle(gameState?.isYourTurn)
                             }}>
-                                <div style={{
+                                <div className="mobile-button-group" style={{
                                     display: 'flex',
                                     justifyContent: 'space-between',
                                     gap: '20px'
                                 }}>
                                     <div style={{ flex: 1 }}>
-                                        <h3>Draw Pile</h3>
+                                        <h3 className="mobile-text-medium">Draw Pile</h3>
                                         <div 
                                             onClick={() => gameState?.gamePhase === 'draw' && gameState?.isYourTurn && handleDrawCard(false)}
+                                            className="mobile-card"
                                             style={{
                                                 padding: '20px',
                                                 border: '1px solid #ccc',
@@ -929,7 +933,7 @@ function GamePage() {
                                     </div>
 
                                     <div style={{ flex: 1 }}>
-                                        <h3>Discard Pile</h3>
+                                        <h3 className="mobile-text-medium">Discard Pile</h3>
                                         <div 
                                             onClick={() => {
                                                 if (gameState?.gamePhase === 'draw' && gameState?.isYourTurn && gameState?.discardPile?.length > 0) {
@@ -938,6 +942,7 @@ function GamePage() {
                                                     handleDiscard(false);
                                                 }
                                             }}
+                                            className="mobile-card"
                                             style={{
                                                 padding: '20px',
                                                 border: selectedCards.length === 1 && gameState?.gamePhase === 'play' && gameState?.isYourTurn
@@ -978,14 +983,15 @@ function GamePage() {
                                     </div>
                                 </div>
 
-                                <div style={{
+                                <div className="mobile-button-group" style={{
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '10px'
                                 }}>
-                                    <h3 style={{ margin: 0 }}>Sort by:</h3>
+                                    <h3 className="mobile-text-medium" style={{ margin: 0 }}>Sort by:</h3>
                                     <button
                                         onClick={() => setSortType('number')}
+                                        className="mobile-full-width"
                                         style={{
                                             padding: '8px 16px',
                                             fontSize: '14px',
@@ -1000,6 +1006,7 @@ function GamePage() {
                                     </button>
                                     <button
                                         onClick={() => setSortType('suit')}
+                                        className="mobile-full-width"
                                         style={{
                                             padding: '8px 16px',
                                             fontSize: '14px',
@@ -1014,6 +1021,7 @@ function GamePage() {
                                     </button>
                                     <button
                                         onClick={() => setSortType('custom')}
+                                        className="mobile-full-width"
                                         style={{
                                             padding: '8px 16px',
                                             fontSize: '14px',
@@ -1029,8 +1037,8 @@ function GamePage() {
                                 </div>
 
                                 <div>
-                                    <h3>Your Hand ({(gameState?.hand || []).length || 0} cards):</h3>
-                                    <div style={{ 
+                                    <h3 className="mobile-text-medium">Your Hand ({(gameState?.hand || []).length || 0} cards):</h3>
+                                    <div className="mobile-hand" style={{ 
                                         display: 'flex', 
                                         flexWrap: 'wrap', 
                                         gap: '10px',
@@ -1065,6 +1073,7 @@ function GamePage() {
                                                     onDrop={(e) => handleDrop(e, displayIndex)}
                                                     onClick={() => handleCardSelect(card, originalIndex)}
                                                     disabled={!gameState?.isYourTurn}
+                                                    className="mobile-card"
                                                     style={{
                                                         padding: '20px',
                                                         fontSize: '18px',
@@ -1131,7 +1140,7 @@ function GamePage() {
                     </div>
                 </div>
 
-                <div style={{
+                <div className="mobile-scores" style={{
                     width: '270px',
                     backgroundColor: '#f0f0f0',
                     padding: '14px',
@@ -1142,13 +1151,13 @@ function GamePage() {
                     maxHeight: 'calc(90vh - 36px)',
                     overflowY: 'auto'
                 }}>
-                    <h3 style={{ margin: '0 0 9px 0', fontSize: '16px' }}>Round Rules & Scores:</h3>
+                    <h3 className="mobile-text-medium" style={{ margin: '0 0 9px 0', fontSize: '16px' }}>Round Rules & Scores:</h3>
                     <div style={{
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '5px'
                     }}>
-                        <div style={{
+                        <div className="mobile-score-row" style={{
                             padding: '5px 10px',
                             borderBottom: '2px solid #dee2e6',
                             marginBottom: '5px',
@@ -1182,6 +1191,7 @@ function GamePage() {
                         {Object.entries(ROUND_DESCRIPTIONS || {}).map(([round, description]) => (
                             <div
                                 key={round}
+                                className="mobile-round-rules"
                                 style={{
                                     padding: '5px 10px',
                                     backgroundColor: Number(round) === gameState?.currentRound ? '#4CAF50' : 'transparent',
@@ -1217,6 +1227,7 @@ function GamePage() {
                         ))}
 
                         <div
+                            className="mobile-score-row"
                             style={{
                                 padding: '5px 10px',
                                 borderTop: '2px solid #dee2e6',

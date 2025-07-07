@@ -1,7 +1,7 @@
 import React from 'react';
 
 const ConnectionStatus = ({ isConnected }) => (
-    <div style={{
+    <div className="mobile-connection-status" style={{
         display: 'flex',
         alignItems: 'center',
         gap: '6px',

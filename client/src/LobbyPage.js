@@ -87,13 +87,13 @@ function LobbyPage() {
     };
 
     return (
-        <div style={{
+        <div className="mobile-container" style={{
             padding: '18px',
             maxWidth: '720px',
             margin: '0 auto',
             fontFamily: 'Arial, sans-serif'
         }}>
-            <div style={{
+            <div className="mobile-nav" style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -101,6 +101,7 @@ function LobbyPage() {
             }}>
                 <button 
                     onClick={() => navigate("/")}
+                    className="mobile-full-width"
                     style={{
                         padding: '7px 14px',
                         fontSize: '13px',
@@ -122,21 +123,21 @@ function LobbyPage() {
                 boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
                 marginBottom: '18px'
             }}>
-                <div style={{
+                <div className="mobile-header" style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '18px',
                     marginBottom: '18px'
                 }}>
-                    <h1 style={{ 
+                    <h1 className="mobile-text-large" style={{ 
                         margin: 0,
                         color: '#333',
                         fontSize: '27px'
                     }}>
                         Amerikano Lobby
                     </h1>
-                    <div style={{
+                    <div className="mobile-game-info" style={{
                         padding: '7px 11px',
                         backgroundColor: '#f8f9fa',
                         borderRadius: '4px',
@@ -147,17 +148,17 @@ function LobbyPage() {
                     </div>
                 </div>
 
-                <div style={{
+                <div className="mobile-game-info" style={{
                     backgroundColor: '#f8f9fa',
                     padding: '14px',
                     borderRadius: '5px',
                     marginBottom: '18px'
                 }}>
-                    <h3 style={{ 
+                    <h3 className="mobile-text-medium" style={{ 
                         margin: '0 0 9px 0',
                         fontSize: '16px'
                     }}>Host: {hostName}</h3>
-                    <h3 style={{ 
+                    <h3 className="mobile-text-medium" style={{ 
                         margin: '0',
                         fontSize: '16px'
                     }}>Players ({players.length}/4):</h3>
@@ -165,7 +166,7 @@ function LobbyPage() {
 
                 <div style={{ marginBottom: '30px' }}>
                     {players.length === 0 ? (
-                        <p style={{ 
+                        <p className="mobile-text-medium" style={{ 
                             textAlign: 'center', 
                             color: '#666',
                             fontSize: '14px'
@@ -173,7 +174,7 @@ function LobbyPage() {
                             Waiting for players to join...
                         </p>
                     ) : (
-                        <ul style={{ 
+                        <ul className="mobile-player-list" style={{ 
                             listStyle: 'none',
                             padding: 0,
                             margin: 0
@@ -188,7 +189,7 @@ function LobbyPage() {
                                     justifyContent: 'space-between',
                                     alignItems: 'center'
                                 }}>
-                                    <span style={{ 
+                                    <span className="mobile-text-medium" style={{ 
                                         fontWeight: '500',
                                         fontSize: '14px'
                                     }}>{player}</span>
@@ -210,9 +211,9 @@ function LobbyPage() {
                 </div>
 
                 {isHost && (
-                    <div style={{ textAlign: 'center', marginTop: '18px' }}>
+                    <div className="mobile-button-group" style={{ textAlign: 'center', marginTop: '18px' }}>
                         <div style={{ marginBottom: '14px' }}>
-                            <label style={{ 
+                            <label className="mobile-text-medium" style={{ 
                                 display: 'block', 
                                 marginBottom: '7px',
                                 fontSize: '14px',
@@ -223,6 +224,7 @@ function LobbyPage() {
                             <select
                                 value={selectedRound}
                                 onChange={(e) => setSelectedRound(parseInt(e.target.value))}
+                                className="mobile-round-selector"
                                 style={{
                                     padding: '7px 14px',
                                     fontSize: '14px',
@@ -244,6 +246,7 @@ function LobbyPage() {
                         <button
                             onClick={startGame}
                             disabled={players.length < 2}
+                            className="mobile-full-width"
                             style={{
                                 padding: '11px 22px',
                                 fontSize: '14px',

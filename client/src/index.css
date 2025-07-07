@@ -11,3 +11,216 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+
+/* Mobile-specific improvements - only affects phones */
+@media (max-width: 768px) {
+  /* Prevent horizontal scrolling */
+  body {
+    overflow-x: hidden;
+    width: 100%;
+  }
+  
+  /* Improve touch targets */
+  button, input, select {
+    min-height: 44px;
+    font-size: 16px !important; /* Prevents zoom on iOS */
+  }
+  
+  /* Better spacing for mobile */
+  .mobile-container {
+    padding: 16px !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+  
+  /* Stack elements vertically on mobile */
+  .mobile-stack {
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+  
+  /* Full width inputs and buttons on mobile */
+  .mobile-full-width {
+    width: 100% !important;
+    margin: 8px 0 !important;
+  }
+  
+  /* Larger text for better readability */
+  .mobile-text-large {
+    font-size: 18px !important;
+  }
+  
+  .mobile-text-medium {
+    font-size: 16px !important;
+  }
+  
+  /* Better card layout for mobile */
+  .mobile-card-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)) !important;
+    gap: 8px !important;
+    padding: 12px !important;
+  }
+  
+  /* Improved button spacing */
+  .mobile-button-group {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    width: 100% !important;
+  }
+  
+  /* Better header layout */
+  .mobile-header {
+    flex-direction: column !important;
+    gap: 16px !important;
+    align-items: stretch !important;
+  }
+  
+  /* Improved game info display */
+  .mobile-game-info {
+    text-align: center !important;
+    padding: 16px !important;
+    margin: 12px 0 !important;
+  }
+  
+  /* Better player list on mobile */
+  .mobile-player-list {
+    padding: 0 !important;
+  }
+  
+  .mobile-player-list li {
+    margin: 8px 0 !important;
+    padding: 16px !important;
+  }
+  
+  /* Improved connection status for mobile */
+  .mobile-connection-status {
+    align-self: center !important;
+    margin: 8px 0 !important;
+  }
+  
+  /* Better round selector on mobile */
+  .mobile-round-selector {
+    width: 100% !important;
+    max-width: 300px !important;
+    margin: 0 auto !important;
+  }
+  
+  /* Improved game controls */
+  .mobile-game-controls {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    background: white !important;
+    padding: 16px !important;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.1) !important;
+    z-index: 1000 !important;
+  }
+  
+  /* Add bottom padding to prevent overlap with fixed controls */
+  .mobile-content-with-controls {
+    padding-bottom: 120px !important;
+  }
+  
+  /* Better card display on mobile */
+  .mobile-card {
+    width: 50px !important;
+    height: 70px !important;
+    font-size: 12px !important;
+    margin: 2px !important;
+  }
+  
+  /* Improved hand display */
+  .mobile-hand {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    padding: 12px !important;
+  }
+  
+  /* Better score display */
+  .mobile-scores {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 12px !important;
+    padding: 16px !important;
+  }
+  
+  /* Improved navigation */
+  .mobile-nav {
+    position: sticky !important;
+    top: 0 !important;
+    background: white !important;
+    z-index: 100 !important;
+    padding: 12px 16px !important;
+    border-bottom: 1px solid #eee !important;
+  }
+  
+  /* Better table layout for mobile */
+  .mobile-table {
+    padding: 12px !important;
+    min-height: 200px !important;
+  }
+  
+  /* Improved player positions for mobile */
+  .mobile-player-positions {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 12px !important;
+    margin: 16px 0 !important;
+  }
+  
+  /* Better game controls layout */
+  .mobile-game-controls-container {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 16px !important;
+    padding: 16px !important;
+  }
+  
+  /* Improved card spacing in hands */
+  .mobile-hand-card {
+    margin: 2px !important;
+    min-width: 50px !important;
+  }
+  
+  /* Better error messages for mobile */
+  .mobile-error {
+    position: fixed !important;
+    top: 16px !important;
+    left: 16px !important;
+    right: 16px !important;
+    z-index: 1000 !important;
+    max-width: none !important;
+    transform: none !important;
+  }
+  
+  /* Improved victory modal for mobile */
+  .mobile-victory-modal {
+    margin: 16px !important;
+    padding: 24px !important;
+    max-width: calc(100vw - 32px) !important;
+  }
+  
+  /* Better disconnect message for mobile */
+  .mobile-disconnect {
+    flex-direction: column !important;
+    gap: 12px !important;
+    text-align: center !important;
+  }
+  
+  /* Improved round rules display */
+  .mobile-round-rules {
+    font-size: 12px !important;
+    padding: 8px !important;
+  }
+  
+  /* Better score display for mobile */
+  .mobile-score-row {
+    font-size: 12px !important;
+    padding: 6px 8px !important;
+  }
+}

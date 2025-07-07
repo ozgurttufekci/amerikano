@@ -14,44 +14,50 @@ code {
 
 /* Rotated player names - works on both desktop and mobile */
 .player-container-left .player-rotate-clockwise {
-  transform: translateY(-50%) rotate(90deg);
-  transform-origin: center;
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  white-space: nowrap;
-  position: absolute;
-  left: -20px;
-  top: 50%;
+  transform: translateY(-50%) rotate(90deg) !important;
+  transform-origin: center !important;
+  writing-mode: vertical-rl !important;
+  text-orientation: mixed !important;
+  white-space: nowrap !important;
+  position: absolute !important;
+  left: -20px !important;
+  top: 50% !important;
+  width: auto !important;
+  height: auto !important;
 }
 
 .player-container-right .player-rotate-counterclockwise {
-  transform: translateY(-50%) rotate(-90deg);
-  transform-origin: center;
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  white-space: nowrap;
-  position: absolute;
-  right: -20px;
-  top: 50%;
+  transform: translateY(-50%) rotate(-90deg) !important;
+  transform-origin: center !important;
+  writing-mode: vertical-rl !important;
+  text-orientation: mixed !important;
+  white-space: nowrap !important;
+  position: absolute !important;
+  right: -20px !important;
+  top: 50% !important;
+  width: auto !important;
+  height: auto !important;
 }
 
 /* Compact player containers - works on both desktop and mobile */
 .player-container-left {
-  position: relative;
-  width: 60px;
-  height: 100px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative !important;
+  width: 60px !important;
+  height: 100px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
 }
 
 .player-container-right {
-  position: relative;
-  width: 60px;
-  height: 100px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative !important;
+  width: 60px !important;
+  height: 100px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
 }
 
 /* Mobile-specific improvements - only affects phones */

@@ -726,7 +726,7 @@ function GamePage() {
 
                         <div></div>
 
-                        <div style={{ position: 'relative', display: 'flex', justifyContent: 'flex-start', alignItems: 'center' }}>
+                        <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
                             <div style={{
                                 textAlign: 'center',
                                 padding: '5px',
@@ -889,7 +889,7 @@ function GamePage() {
                             </div>
                         </div>
 
-                        <div style={{ position: 'relative', display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
+                        <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
                             <div style={{
                                 textAlign: 'center',
                                 padding: '5px',

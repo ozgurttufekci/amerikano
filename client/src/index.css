@@ -251,4 +251,9 @@ code {
     font-size: 12px !important;
     padding: 6px 8px !important;
   }
+  
+  /* Narrower side columns for mobile */
+  .mobile-game-grid {
+    grid-template-columns: 60px 1fr 60px !important;
+  }
 }

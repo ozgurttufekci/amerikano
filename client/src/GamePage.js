@@ -683,7 +683,7 @@ function GamePage() {
                         <div style={{ width: '90px' }}></div>
                     </div>
 
-                    <div style={{ 
+                    <div className="mobile-game-grid" style={{ 
                         display: 'grid',
                         gridTemplateColumns: '80px 2fr 80px',
                         gap: '18px'

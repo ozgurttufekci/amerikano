@@ -310,6 +310,10 @@ function GamePage() {
             });
         }
         navigate('/');
+        // Refresh the page after a short delay to ensure navigation completes
+        setTimeout(() => {
+            window.location.reload();
+        }, 100);
     };
 
     const getExpectedCardCount = (round) => {
@@ -341,6 +345,36 @@ function GamePage() {
         } : {
             backgroundColor: '#f0f0f0',
             border: '1px solid #ccc',
+            transition: 'all 0.3s ease'
+        };
+    };
+
+    const getHighlightStyleClockwise = (isActive) => {
+        return isActive ? {
+            backgroundColor: '#f0f0f0',
+            boxShadow: '0 0 14px rgba(74, 175, 80, 0.6)',
+            border: '2px solid #4CAF50',
+            transform: 'rotate(90deg) scale(1.018)',
+            transition: 'all 0.3s ease'
+        } : {
+            backgroundColor: '#f0f0f0',
+            border: '1px solid #ccc',
+            transform: 'rotate(90deg)',
+            transition: 'all 0.3s ease'
+        };
+    };
+
+    const getHighlightStyleCounterclockwise = (isActive) => {
+        return isActive ? {
+            backgroundColor: '#f0f0f0',
+            boxShadow: '0 0 14px rgba(74, 175, 80, 0.6)',
+            border: '2px solid #4CAF50',
+            transform: 'rotate(-90deg) scale(1.018)',
+            transition: 'all 0.3s ease'
+        } : {
+            backgroundColor: '#f0f0f0',
+            border: '1px solid #ccc',
+            transform: 'rotate(-90deg)',
             transition: 'all 0.3s ease'
         };
     };
@@ -718,14 +752,14 @@ function GamePage() {
                             <CurrentPlayerIndicator 
                                 isActive={getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer} 
                             />
-                            <div className="player-rotate-clockwise" style={{
+                            <div style={{
                                 textAlign: 'center',
                                 padding: '5px',
                                 borderRadius: '4px',
                                 fontSize: '12px',
                                 minWidth: '120px',
                                 backgroundColor: 'transparent',
-                                ...getHighlightStyle(getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer)
+                                ...getHighlightStyleClockwise(getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer)
                             }}>
                                 {getRotatedPositions()[1] ? (
                                     <>
@@ -884,14 +918,14 @@ function GamePage() {
                             <CurrentPlayerIndicator 
                                 isActive={getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer} 
                             />
-                            <div className="player-rotate-counterclockwise" style={{
+                            <div style={{
                                 textAlign: 'center',
                                 padding: '5px',
                                 borderRadius: '4px',
                                 fontSize: '12px',
                                 minWidth: '120px',
                                 backgroundColor: 'transparent',
-                                ...getHighlightStyle(getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer)
+                                ...getHighlightStyleCounterclockwise(getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer)
                             }}>
                                 {getRotatedPositions()[2] ? (
                                     <>

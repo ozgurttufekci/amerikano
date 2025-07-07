@@ -1,2 +1,2 @@
 # amerikano
-amerikano game
+amerikano game hosted on vercel and railway

@@ -12,6 +12,50 @@ code {
     monospace;
 }
 
+/* Rotated player names - works on both desktop and mobile */
+.player-rotate-clockwise {
+  transform: rotate(90deg);
+  transform-origin: center;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  white-space: nowrap;
+  position: absolute;
+  left: -20px;
+  top: 50%;
+  transform: translateY(-50%) rotate(90deg);
+}
+
+.player-rotate-counterclockwise {
+  transform: rotate(-90deg);
+  transform-origin: center;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  white-space: nowrap;
+  position: absolute;
+  right: -20px;
+  top: 50%;
+  transform: translateY(-50%) rotate(-90deg);
+}
+
+/* Compact player containers - works on both desktop and mobile */
+.player-container-left {
+  position: relative;
+  width: 60px;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-container-right {
+  position: relative;
+  width: 60px;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Mobile-specific improvements - only affects phones */
 @media (max-width: 768px) {
   /* Prevent horizontal scrolling */
@@ -240,49 +284,5 @@ code {
   .mobile-score-row {
     font-size: 12px !important;
     padding: 6px 8px !important;
-  }
-  
-  /* Rotated player names */
-  .player-rotate-clockwise {
-    transform: rotate(90deg) !important;
-    transform-origin: center !important;
-    writing-mode: vertical-rl !important;
-    text-orientation: mixed !important;
-    white-space: nowrap !important;
-    position: absolute !important;
-    left: -20px !important;
-    top: 50% !important;
-    transform: translateY(-50%) rotate(90deg) !important;
-  }
-  
-  .player-rotate-counterclockwise {
-    transform: rotate(-90deg) !important;
-    transform-origin: center !important;
-    writing-mode: vertical-rl !important;
-    text-orientation: mixed !important;
-    white-space: nowrap !important;
-    position: absolute !important;
-    right: -20px !important;
-    top: 50% !important;
-    transform: translateY(-50%) rotate(-90deg) !important;
-  }
-  
-  /* Compact player containers */
-  .player-container-left {
-    position: relative !important;
-    width: 60px !important;
-    height: 100px !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-  }
-  
-  .player-container-right {
-    position: relative !important;
-    width: 60px !important;
-    height: 100px !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
   }
 }

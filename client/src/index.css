@@ -169,10 +169,10 @@ code {
   
   /* Smaller draw/discard buttons for mobile */
   .mobile-button-group .mobile-card {
-    padding: 8px !important;
-    width: 40px !important;
-    height: 50px !important;
-    font-size: 10px !important;
+    padding: 20px !important;
+    width: 60px !important;
+    height: 70px !important;
+    font-size: 18px !important;
   }
   
   /* Improved hand display */

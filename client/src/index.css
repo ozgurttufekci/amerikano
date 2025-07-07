@@ -254,6 +254,6 @@ code {
   
   /* Narrower side columns for mobile */
   .mobile-game-grid {
-    grid-template-columns: 60px 3fr 60px !important;
+    grid-template-columns: 60px 6fr 60px !important;
   }
 }

@@ -715,7 +715,7 @@ function GamePage() {
 
                         <div></div>
 
-                        <div style={{ position: 'relative' }}>
+                        <div style={{ position: 'relative', display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
                             <CurrentPlayerIndicator 
                                 isActive={getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer} 
                             />
@@ -881,7 +881,7 @@ function GamePage() {
                             </div>
                         </div>
 
-                        <div style={{ position: 'relative' }}>
+                        <div style={{ position: 'relative', display: 'flex', justifyContent: 'flex-start', alignItems: 'center' }}>
                             <CurrentPlayerIndicator 
                                 isActive={getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer} 
                             />

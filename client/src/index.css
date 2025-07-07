@@ -12,52 +12,9 @@ code {
     monospace;
 }
 
-/* Rotated player names - works on both desktop and mobile */
-.player-container-left .player-rotate-clockwise {
-  transform: translateY(-50%) rotate(90deg) !important;
-  transform-origin: center !important;
-  writing-mode: vertical-rl !important;
-  text-orientation: mixed !important;
-  white-space: nowrap !important;
-  position: absolute !important;
-  left: -20px !important;
-  top: 50% !important;
-  width: auto !important;
-  height: auto !important;
-}
-
-.player-container-right .player-rotate-counterclockwise {
-  transform: translateY(-50%) rotate(-90deg) !important;
-  transform-origin: center !important;
-  writing-mode: vertical-rl !important;
-  text-orientation: mixed !important;
-  white-space: nowrap !important;
-  position: absolute !important;
-  right: -20px !important;
-  top: 50% !important;
-  width: auto !important;
-  height: auto !important;
-}
-
-/* Compact player containers - works on both desktop and mobile */
-.player-container-left {
-  position: relative !important;
-  width: 60px !important;
-  height: 100px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  overflow: visible !important;
-}
-
-.player-container-right {
-  position: relative !important;
-  width: 60px !important;
-  height: 100px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  overflow: visible !important;
+/* Simple clockwise rotation for left player only */
+.player-rotate-clockwise {
+  transform: rotate(90deg);
 }
 
 /* Mobile-specific improvements - only affects phones */

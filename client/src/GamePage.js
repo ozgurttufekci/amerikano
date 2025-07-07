@@ -690,7 +690,7 @@ function GamePage() {
                     }}>
                         <div></div>
 
-                        <div className="player-container-left" style={{ position: 'relative' }}>
+                        <div style={{ position: 'relative' }}>
                             <CurrentPlayerIndicator 
                                 isActive={getRotatedPositions()[0] && getRotatedPositions()[0] === gameState.currentPlayer} 
                             />
@@ -877,15 +877,14 @@ function GamePage() {
                             </div>
                         </div>
 
-                        <div className="player-container-right" style={{ position: 'relative' }}>
+                        <div style={{ position: 'relative' }}>
                             <CurrentPlayerIndicator 
                                 isActive={getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer} 
                             />
-                            <div className="player-rotate-counterclockwise" style={{
+                            <div style={{
                                 textAlign: 'center',
                                 padding: '10px',
                                 borderRadius: '8px',
-                                fontSize: '12px',
                                 ...getHighlightStyle(getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer)
                             }}>
                                 {getRotatedPositions()[2] ? (

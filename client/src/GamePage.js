@@ -701,6 +701,7 @@ function GamePage() {
                                 fontSize: '12px',
                                 ...getHighlightStyle(getRotatedPositions()[0] && getRotatedPositions()[0] === gameState.currentPlayer)
                             }}>
+                                <div style={{ fontSize: '10px', color: '#999', marginBottom: '2px' }}>INDEX 0</div>
                                 {getRotatedPositions()[0] ? (
                                     <>
                                         <div style={{ fontWeight: 'bold' }}>{getRotatedPositions()[0]}</div>
@@ -724,6 +725,7 @@ function GamePage() {
                                 borderRadius: '8px',
                                 ...getHighlightStyle(getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer)
                             }}>
+                                <div style={{ fontSize: '10px', color: '#999', marginBottom: '2px' }}>INDEX 1</div>
                                 {getRotatedPositions()[1] ? (
                                     <>
                                         <div style={{ fontWeight: 'bold' }}>{getRotatedPositions()[1]}</div>
@@ -887,6 +889,7 @@ function GamePage() {
                                 borderRadius: '8px',
                                 ...getHighlightStyle(getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer)
                             }}>
+                                <div style={{ fontSize: '10px', color: '#999', marginBottom: '2px' }}>INDEX 2</div>
                                 {getRotatedPositions()[2] ? (
                                     <>
                                         <div style={{ fontWeight: 'bold' }}>{getRotatedPositions()[2]}</div>

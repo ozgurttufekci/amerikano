@@ -1003,51 +1003,78 @@ function GamePage() {
                                     gap: '10px'
                                 }}>
                                     <h3 className="mobile-text-medium" style={{ margin: 0 }}>Sort by:</h3>
-                                    <button
-                                        onClick={() => setSortType('number')}
-                                        className="mobile-full-width"
-                                        style={{
-                                            padding: '8px 16px',
-                                            fontSize: '14px',
-                                            backgroundColor: sortType === 'number' ? '#4CAF50' : '#f0f0f0',
-                                            color: sortType === 'number' ? 'white' : 'black',
-                                            border: 'none',
-                                            borderRadius: '4px',
-                                            cursor: 'pointer'
-                                        }}
-                                    >
-                                        Number
-                                    </button>
-                                    <button
-                                        onClick={() => setSortType('suit')}
-                                        className="mobile-full-width"
-                                        style={{
-                                            padding: '8px 16px',
-                                            fontSize: '14px',
-                                            backgroundColor: sortType === 'suit' ? '#4CAF50' : '#f0f0f0',
-                                            color: sortType === 'suit' ? 'white' : 'black',
-                                            border: 'none',
-                                            borderRadius: '4px',
-                                            cursor: 'pointer'
-                                        }}
-                                    >
-                                        Suit
-                                    </button>
-                                    <button
-                                        onClick={() => setSortType('custom')}
-                                        className="mobile-full-width"
-                                        style={{
-                                            padding: '8px 16px',
-                                            fontSize: '14px',
-                                            backgroundColor: sortType === 'custom' ? '#4CAF50' : '#f0f0f0',
-                                            color: sortType === 'custom' ? 'white' : 'black',
-                                            border: 'none',
-                                            borderRadius: '4px',
-                                            cursor: 'pointer'
-                                        }}
-                                    >
-                                        Custom
-                                    </button>
+                                    
+                                    {/* Desktop buttons */}
+                                    <div className="desktop-sort-buttons" style={{
+                                        display: 'flex',
+                                        gap: '8px'
+                                    }}>
+                                        <button
+                                            onClick={() => setSortType('number')}
+                                            style={{
+                                                padding: '8px 16px',
+                                                fontSize: '14px',
+                                                backgroundColor: sortType === 'number' ? '#4CAF50' : '#f0f0f0',
+                                                color: sortType === 'number' ? 'white' : 'black',
+                                                border: 'none',
+                                                borderRadius: '4px',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            Number
+                                        </button>
+                                        <button
+                                            onClick={() => setSortType('suit')}
+                                            style={{
+                                                padding: '8px 16px',
+                                                fontSize: '14px',
+                                                backgroundColor: sortType === 'suit' ? '#4CAF50' : '#f0f0f0',
+                                                color: sortType === 'suit' ? 'white' : 'black',
+                                                border: 'none',
+                                                borderRadius: '4px',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            Suit
+                                        </button>
+                                        <button
+                                            onClick={() => setSortType('custom')}
+                                            style={{
+                                                padding: '8px 16px',
+                                                fontSize: '14px',
+                                                backgroundColor: sortType === 'custom' ? '#4CAF50' : '#f0f0f0',
+                                                color: sortType === 'custom' ? 'white' : 'black',
+                                                border: 'none',
+                                                borderRadius: '4px',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            Custom
+                                        </button>
+                                    </div>
+                                    
+                                    {/* Mobile dropdown */}
+                                    <div className="mobile-sort-dropdown" style={{
+                                        display: 'none'
+                                    }}>
+                                        <select
+                                            value={sortType}
+                                            onChange={(e) => setSortType(e.target.value)}
+                                            style={{
+                                                padding: '8px 12px',
+                                                fontSize: '14px',
+                                                border: '1px solid #ccc',
+                                                borderRadius: '4px',
+                                                backgroundColor: 'white',
+                                                cursor: 'pointer',
+                                                minWidth: '120px'
+                                            }}
+                                        >
+                                            <option value="number">Number</option>
+                                            <option value="suit">Suit</option>
+                                            <option value="custom">Custom</option>
+                                        </select>
+                                    </div>
                                 </div>
 
                                 <div>

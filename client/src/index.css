@@ -85,6 +85,26 @@ code {
     gap: 8px !important;
   }
   
+  /* Mobile sort dropdown */
+  .desktop-sort-buttons {
+    display: flex !important;
+  }
+  
+  .mobile-sort-dropdown {
+    display: none !important;
+  }
+  
+  /* Show dropdown on mobile, hide buttons */
+  @media (max-width: 768px) {
+    .desktop-sort-buttons {
+      display: none !important;
+    }
+    
+    .mobile-sort-dropdown {
+      display: block !important;
+    }
+  }
+  
   /* Better header layout */
   .mobile-header {
     flex-direction: column !important;

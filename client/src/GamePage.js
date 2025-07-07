@@ -224,6 +224,7 @@ function GamePage() {
         
         const getValue = (cardStr) => {
             if (!cardStr) return 0;
+            if (cardStr === 'R') return 999; // Joker gets highest value to be sorted to end
             if (cardStr.startsWith('10')) return 9;
             
             const value = cardStr.charAt(0);
@@ -237,11 +238,12 @@ function GamePage() {
 
         const getSuit = (cardStr) => {
             if (!cardStr) return '♠';
+            if (cardStr === 'R') return '🃏'; // Joker gets special suit
             if (cardStr.startsWith('10')) return cardStr.charAt(2);
             return cardStr.charAt(1);
         };
 
-        const suitOrder = {'♥': 0, '♠': 1, '♦': 2, '♣': 3};
+        const suitOrder = {'♥': 0, '♠': 1, '♦': 2, '♣': 3, '🃏': 4}; // Joker suit gets highest value
 
         switch(type) {
             case 'number':

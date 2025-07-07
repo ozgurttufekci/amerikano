@@ -252,8 +252,15 @@ code {
     padding: 6px 8px !important;
   }
   
-  /* Narrower side columns for mobile */
+  /* Desktop grid template */
   .mobile-game-grid {
-    grid-template-columns: 60px 6fr 60px !important;
+    grid-template-columns: 80px 4fr 80px;
+  }
+  
+  /* Narrower side columns for mobile */
+  @media (max-width: 768px) {
+    .mobile-game-grid {
+      grid-template-columns: 60px 6fr 60px !important;
+    }
   }
 }

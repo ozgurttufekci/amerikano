@@ -101,7 +101,7 @@ function LobbyPage() {
             }}>
                 <button 
                     onClick={() => navigate("/")}
-                    className="mobile-full-width"
+                    className="mobile-back-button"
                     style={{
                         padding: '7px 14px',
                         fontSize: '13px',

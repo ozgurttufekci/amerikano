@@ -633,7 +633,7 @@ function GamePage() {
                         <div className="mobile-stack" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                             <button 
                                 onClick={handleReturnToMenu}
-                                className="mobile-full-width"
+                                className="mobile-back-button"
                                 style={{
                                     padding: '7px 14px',
                                     fontSize: '13px',
@@ -670,7 +670,9 @@ function GamePage() {
                         </div>
 
                         <div className="mobile-game-info" style={{ textAlign: 'center' }}>
-                            <h2 className="mobile-text-large" style={{ margin: '0', fontSize: '20px' }}>Round {gameState?.currentRound || 1}</h2>
+                            <h2 className="mobile-text-large" style={{ margin: '0', fontSize: '20px' }}>
+                                Round {gameState?.currentRound || 1}: {ROUND_DESCRIPTIONS[gameState?.currentRound || 1] || ''}
+                            </h2>
                             <p className="mobile-text-medium" style={{ margin: '5px 0', color: '#666', fontSize: '13px' }}>Playing as: {localStorage.getItem("playerName")}</p>
                             <p className="mobile-text-medium" style={{ margin: '5px 0', fontSize: '13px' }}>
                                 Current Player: {gameState?.currentPlayer || ''} 

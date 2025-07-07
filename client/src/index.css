@@ -159,6 +159,23 @@ code {
     padding: 16px !important;
   }
   
+  /* Mobile layout - stack scores below game area */
+  .mobile-container {
+    flex-direction: column !important;
+    gap: 16px !important;
+  }
+  
+  .mobile-container > div:first-child {
+    width: 100% !important;
+  }
+  
+  .mobile-scores {
+    width: 100% !important;
+    max-width: none !important;
+    position: static !important;
+    align-self: stretch !important;
+  }
+  
   /* Improved navigation */
   .mobile-nav {
     position: sticky !important;
@@ -260,7 +277,14 @@ code {
   /* Narrower side columns for mobile */
   @media (max-width: 768px) {
     .mobile-game-grid {
-      grid-template-columns: 60px 6fr 60px !important;
+      grid-template-columns: 40px 12fr 40px !important;
+    }
+  }
+  
+  /* Even more space for very small screens */
+  @media (max-width: 480px) {
+    .mobile-game-grid {
+      grid-template-columns: 30px 15fr 30px !important;
     }
   }
 }

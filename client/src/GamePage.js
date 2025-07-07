@@ -685,9 +685,8 @@ function GamePage() {
 
                     <div style={{ 
                         display: 'grid',
-                        gridTemplateColumns: '1fr 2fr 1fr',
-                        gap: '18px',
-                        position: 'relative'
+                        gridTemplateColumns: '80px 2fr 80px',
+                        gap: '18px'
                     }}>
                         <div></div>
 
@@ -696,16 +695,11 @@ function GamePage() {
                                 isActive={getRotatedPositions()[0] && getRotatedPositions()[0] === gameState.currentPlayer} 
                             />
                             <div style={{
-                                position: 'absolute',
-                                left: '-60px',
-                                top: '50%',
-                                transform: 'translateY(-50%)',
                                 textAlign: 'center',
                                 padding: '5px',
                                 borderRadius: '4px',
                                 minWidth: '120px',
                                 backgroundColor: 'transparent',
-                                zIndex: 10,
                                 ...getHighlightStyle(getRotatedPositions()[0] && getRotatedPositions()[0] === gameState.currentPlayer)
                             }}>
                                 {getRotatedPositions()[0] ? (
@@ -726,17 +720,12 @@ function GamePage() {
                                 isActive={getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer} 
                             />
                             <div className="player-rotate-clockwise" style={{
-                                position: 'absolute',
-                                top: '-60px',
-                                left: '50%',
-                                transform: 'translateX(-50%)',
                                 textAlign: 'center',
                                 padding: '5px',
                                 borderRadius: '4px',
                                 fontSize: '12px',
                                 minWidth: '120px',
                                 backgroundColor: 'transparent',
-                                zIndex: 10,
                                 ...getHighlightStyle(getRotatedPositions()[1] && getRotatedPositions()[1] === gameState.currentPlayer)
                             }}>
                                 {getRotatedPositions()[1] ? (
@@ -897,17 +886,12 @@ function GamePage() {
                                 isActive={getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer} 
                             />
                             <div className="player-rotate-counterclockwise" style={{
-                                position: 'absolute',
-                                right: '-60px',
-                                top: '50%',
-                                transform: 'translateY(-50%)',
                                 textAlign: 'center',
                                 padding: '5px',
                                 borderRadius: '4px',
                                 fontSize: '12px',
                                 minWidth: '120px',
                                 backgroundColor: 'transparent',
-                                zIndex: 10,
                                 ...getHighlightStyle(getRotatedPositions()[2] && getRotatedPositions()[2] === gameState.currentPlayer)
                             }}>
                                 {getRotatedPositions()[2] ? (

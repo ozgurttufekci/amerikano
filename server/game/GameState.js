@@ -128,7 +128,7 @@ class GameState {
 
     // Add this helper method to sort cards
     sortCards(cards) {
-        const getValue = (card, aceHigh = false) => {
+        const getValue = (card, aceHigh = true) => {
             const value = card.charAt(0);
             if (value === 'A') return aceHigh ? 14 : 1;
             if (value === 'J') return 11;
@@ -142,48 +142,39 @@ class GameState {
             return card.charAt(1);
         };
 
-        // Try both Ace values and use the one that forms a valid run if possible
-        const trySort = (cards, aceHigh) => {
-            return [...cards].sort((a, b) => {
-                const valueA = getValue(a, aceHigh);
-                const valueB = getValue(b, aceHigh);
+        // Check if these cards form a run
+        const hasAce = cards.some(card => card.charAt(0) === 'A');
+        const hasLowCards = cards.some(card => {
+            const value = card.charAt(0);
+            return value === '2' || value === '3' || value === '4' || value === '5';
+        });
+
+        // If we have both Ace and low cards, try Ace-low sorting first
+        if (hasAce && hasLowCards) {
+            const aceLowSort = [...cards].sort((a, b) => {
+                const valueA = getValue(a, false); // Ace low
+                const valueB = getValue(b, false);
                 if (valueA === valueB) {
                     return getSuit(a).localeCompare(getSuit(b));
                 }
                 return valueA - valueB;
             });
-        };
-
-        // First try with Ace high
-        const highSort = trySort(cards, true);
-        if (this.isValidRun(highSort)) {
-            // For Q,K,A runs, we want to display in ascending order (Q,K,A)
-            const hasQKA = highSort.some(card => card.charAt(0) === 'Q') &&
-                          highSort.some(card => card.charAt(0) === 'K') &&
-                          highSort.some(card => card.charAt(0) === 'A');
             
-            if (hasQKA) {
-                // Sort in ascending order with Ace being highest
-                return [...cards].sort((a, b) => {
-                    const valueA = getValue(a, true);
-                    const valueB = getValue(b, true);
-                    if (valueA === valueB) {
-                        return getSuit(a).localeCompare(getSuit(b));
-                    }
-                    return valueA - valueB;
-                });
+            // Check if this forms a valid run
+            if (this.isValidRun(aceLowSort)) {
+                return aceLowSort;
             }
-            return highSort;
         }
 
-        // If that doesn't work, try with Ace low
-        const lowSort = trySort(cards, false);
-        if (this.isValidRun(lowSort)) {
-            return lowSort;
-        }
-
-        // If neither forms a valid run, default to Ace high
-        return highSort;
+        // Default to Ace-high sorting
+        return [...cards].sort((a, b) => {
+            const valueA = getValue(a, true); // Ace high
+            const valueB = getValue(b, true);
+            if (valueA === valueB) {
+                return getSuit(a).localeCompare(getSuit(b));
+            }
+            return valueA - valueB;
+        });
     }
 
     validateOpenHand(playerName, selectedCards, targetHandIndex = null) {

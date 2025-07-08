@@ -292,9 +292,14 @@ class GameState {
                 this.hands[playerName] = remainingHand;
                 this.hands[playerName].push('R');
                 
+                // Check if this is the initial hand before marking as opened
+                const isInitialHand = !this.openedHands.has(playerName);
                 // Mark hand as opened
                 this.openedHands.add(playerName);
-                this.justOpenedInitialHand = playerName;
+                // Only set justOpenedInitialHand if this is the initial hand
+                if (isInitialHand) {
+                    this.justOpenedInitialHand = playerName;
+                }
                 
                 return {
                     success: true,
@@ -311,9 +316,14 @@ class GameState {
             this.tableCards.push(sortedCards);
             this.hands[playerName] = remainingHand;
             
+            // Check if this is the initial hand before marking as opened
+            const isInitialHand = !this.openedHands.has(playerName);
             // Mark hand as opened
             this.openedHands.add(playerName);
-            this.justOpenedInitialHand = playerName;
+            // Only set justOpenedInitialHand if this is the initial hand
+            if (isInitialHand) {
+                this.justOpenedInitialHand = playerName;
+            }
             
             return {
                 success: true,

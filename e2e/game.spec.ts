@@ -186,3 +186,150 @@ test('the app can be installed and starts without a connection', async ({ page, 
   await expect(page.getByRole('heading', { name: 'Amerikano' })).toBeVisible();
   await expect(page.getByText('You are offline')).toBeVisible();
 });
+
+test('the host lets the computer play for an absent player, who then takes over again', async ({
+  browser,
+}) => {
+  const hostContext = await browser.newContext();
+  const guestContext = await browser.newContext();
+  const host = await hostContext.newPage();
+  const guest = await guestContext.newPage();
+  const code = await createTable(host, 'Host');
+  await joinTable(guest, code, 'Guest');
+  await startGame(host);
+  await expect(guest.getByTestId('table')).toBeVisible();
+
+  // While the guest is at the table the host cannot take their seat away.
+  await host.getByTestId('open-menu').click();
+  await expect(host.getByTestId('handover-1')).toBeDisabled();
+  await host.keyboard.press('Escape');
+
+  // The guest wanders off.
+  await guest.goto('about:blank');
+  await expect(host.getByTestId('seat-1')).toContainText('Away');
+  await host.getByTestId('open-menu').click();
+  await host.getByTestId('handover-1').click();
+  await expect(host.getByTestId('menu')).toContainText('On autopilot');
+  await host.keyboard.press('Escape');
+
+  // The computer plays the guest's turns.
+  const later = await robot(host, (s) => (s.game?.turns ?? 0) >= 4);
+  expect(later.game!.players[1].auto).toBe(true);
+
+  // The guest comes back, finds the computer in their seat and takes over.
+  await guest.goto(`/t/${code}`);
+  await guest.getByTestId('take-over').click();
+  await expect(guest.getByTestId('take-over')).toHaveCount(0);
+  expect((await snap(guest))!.game!.players[1].auto).toBe(false);
+  await expect(host.getByTestId('seat-1')).not.toContainText('On autopilot');
+
+  await hostContext.close();
+  await guestContext.close();
+});
+
+test('the table recovers when the connection drops and comes back', async ({ page, context }) => {
+  await createTable(page, 'Tunnel');
+  await addBots(page, 1);
+  await startGame(page);
+  await expect(page.getByTestId('hand').locator('[data-card]')).toHaveCount(13);
+
+  await context.setOffline(true);
+  await expect(page.getByText('Connection lost')).toBeVisible({ timeout: 20_000 });
+  await context.setOffline(false);
+  await expect(page.getByText('Connection lost')).toHaveCount(0, { timeout: 20_000 });
+
+  // Nothing was lost, and play continues.
+  const now = (await snap(page))!;
+  await perform(page, now, { type: 'draw' });
+  await expect(page.getByTestId('hand').locator('[data-card]')).toHaveCount(14);
+});
+
+test('cards can be sorted, rearranged by dragging, and selected', async ({ page }) => {
+  await createTable(page, 'Sorter');
+  await addBots(page, 1);
+  await startGame(page);
+  const cards = page.getByTestId('hand').locator('[data-card]');
+  const order = (): Promise<string[]> =>
+    cards.evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.card!));
+  const suitsOf = (ids: string[]): string =>
+    ids.map((id) => (id[0] === 'X' ? 'X' : id[1])).join('');
+
+  // By suit: each suit forms one block.
+  await expect(page.getByTestId('sort')).toHaveAttribute('data-sort', 'suit');
+  const bySuit = await order();
+  expect(suitsOf(bySuit)).toMatch(/^H*S*D*C*X*$/);
+
+  // By rank.
+  await page.getByTestId('sort').click();
+  await expect(page.getByTestId('sort')).toHaveAttribute('data-sort', 'rank');
+  const byRank = await order();
+  const ranks = byRank.map((id) => (id[0] === 'X' ? 99 : 'A23456789TJQK'.indexOf(id[0])));
+  expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+  expect([...byRank].sort()).toEqual([...bySuit].sort());
+
+  // Drag the first card to the far end, once the cards have stopped moving.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[data-hand] .slot')].every(
+      (slot) => slot.getAnimations().length === 0,
+    ),
+  );
+  const first = byRank[0];
+  const from = (await cards.first().boundingBox())!;
+  const to = (await cards.last().boundingBox())!;
+  await page.mouse.move(from.x + 8, from.y + 14);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 16, { steps: 4 });
+  await page.mouse.move(to.x + to.width - 6, to.y + 20, { steps: 12 });
+  await page.mouse.up();
+  // For a moment after a drag, clicks are ignored so that the drop itself is not taken for one.
+  await page.waitForTimeout(150);
+  await expect(page.getByTestId('sort')).toHaveAttribute('data-sort', 'custom');
+  const dragged = await order();
+  expect(dragged[dragged.length - 1]).toBe(first);
+  expect(dragged.slice(0, -1)).toEqual(byRank.slice(1));
+  // Dragging is not selecting.
+  await expect(page.getByTestId('hand').locator('.slot.sel')).toHaveCount(0);
+
+  // The arrangement survives drawing a card (the new one goes to the end) and a reload.
+  await page.getByTestId('stock').click();
+  await expect(cards).toHaveCount(14);
+  const afterDraw = await order();
+  expect(afterDraw.slice(0, 13)).toEqual(dragged);
+  await page.reload();
+  await expect(cards).toHaveCount(14);
+  expect(await order()).toEqual(afterDraw);
+
+  // Tapping selects, tapping again deselects; a wrong move is explained, not ignored.
+  await cards.nth(2).click({ position: { x: 7, y: 12 } });
+  await cards.nth(5).click({ position: { x: 7, y: 12 } });
+  await expect(page.getByTestId('hand').locator('.slot.sel')).toHaveCount(2);
+  // The button is marked unavailable, but pressing it still says why.
+  await expect(page.getByTestId('act-discard')).toHaveAttribute('aria-disabled', 'true');
+  await page.getByTestId('act-discard').click({ force: true });
+  await expect(page.getByText('Select one card to discard.')).toBeVisible();
+  await cards.nth(5).click({ position: { x: 7, y: 12 } });
+  await expect(page.getByTestId('hand').locator('.slot.sel')).toHaveCount(1);
+  await page.getByTestId('act-clear').click();
+  await expect(page.getByTestId('hand').locator('.slot.sel')).toHaveCount(0);
+});
+
+test('reactions are seen by everyone at the table', async ({ browser }) => {
+  const hostContext = await browser.newContext();
+  const guestContext = await browser.newContext();
+  const host = await hostContext.newPage();
+  const guest = await guestContext.newPage();
+  const code = await createTable(host, 'Host');
+  await joinTable(guest, code, 'Guest');
+  await startGame(host);
+  await expect(guest.getByTestId('table')).toBeVisible();
+
+  await guest.getByTestId('react').click();
+  await guest.getByRole('button', { name: '🎉' }).click();
+  await expect(host.getByTestId('seat-1').locator('.reaction')).toHaveText('🎉');
+  await expect(guest.locator('.me .reaction')).toHaveText('🎉');
+  // They fade away on their own.
+  await expect(host.locator('.reaction')).toHaveCount(0, { timeout: 6_000 });
+
+  await hostContext.close();
+  await guestContext.close();
+});

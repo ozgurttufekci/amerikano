@@ -226,14 +226,16 @@ function reducedMotion(): boolean {
 /**
  * Animates card movement inside `root`.
  *
- * @param version   the snapshot the table is showing; its `events` are used once
- * @param layoutKey changes whenever cards may have moved for a local reason (sorting, resizing)
- * @param skip      set `skip.current` to make the next change happen without animation
+ * @param version  the snapshot the table is showing; its `events` are used once
+ * @param order    changes when the player rearranges their cards
+ * @param geometry changes when the space for the cards changes; that is never animated
+ * @param skip     set `skip.current` to make the next change happen without animation
  */
 export function useCardMotion(
   root: RefObject<HTMLElement | null>,
   version: number,
-  layoutKey: string,
+  order: string,
+  geometry: string,
   events: readonly GameEvent[],
   you: number,
   skip: RefObject<boolean>,
@@ -241,30 +243,33 @@ export function useCardMotion(
   const marks = useRef<Marks>(new Map());
   const seen = useRef(-1);
   const running = useRef<Animation[]>([]);
-  const viewport = useRef('');
+  const space = useRef('');
 
   useLayoutEffect(() => {
     const el = root.current;
-    if (!el) return;
+    // Wait until the hand has been laid out for the space it really has.
+    if (!el || geometry === '') return;
     // Measure the cards at rest, not half way through the previous move.
     for (const animation of running.current) animation.cancel();
     running.current = [];
     const next = collect(el);
-    const size = `${window.innerWidth}x${window.innerHeight}`;
+    const now = `${window.innerWidth}x${window.innerHeight}|${geometry}`;
+    const first = seen.current === -1;
+    const fresh = version !== seen.current ? events : [];
     const still =
-      seen.current === -1 ||
-      skip.current ||
-      viewport.current !== size ||
-      document.hidden ||
-      reducedMotion();
+      skip.current || document.hidden || reducedMotion() || (!first && space.current !== now);
     if (!still) {
-      running.current = animate(marks.current, next, version !== seen.current ? events : [], you);
+      // A table that has just appeared is not animated, except to deal the cards.
+      if (!first) running.current = animate(marks.current, next, fresh, you);
+      else if (fresh.some((event) => event.t === 'deal')) {
+        running.current = animate(new Map(), next, fresh, you);
+      }
     }
     skip.current = false;
     marks.current = next;
     seen.current = version;
-    viewport.current = size;
-  }, [root, version, layoutKey, events, you, skip]);
+    space.current = now;
+  }, [root, version, order, geometry, events, you, skip]);
 
   // Scrolling moves cards without a change to the table; keep the record current.
   useEffect(() => {

@@ -243,8 +243,35 @@ export function RoundSummary({
   const seconds = game.nextRoundAt !== null ? secondsLeft(game.nextRoundAt, now) : null;
   const ready = game.ready[you] ?? false;
 
+  const footer = (
+    <>
+      {nextRound <= LAST_ROUND ? (
+        <p className="muted small">
+          {t('summary.next', { n: nextRound, contract: contractText(nextRound, t) })}{' '}
+          {t('summary.starter', { name: nameOf(nextStarter) })}
+        </p>
+      ) : null}
+      {ready ? (
+        <p className="muted center" role="status">
+          {t('summary.readyWait', { s: seconds ?? '' })}
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="btn primary block"
+          disabled={busy}
+          onClick={() => void send({ op: 'play', action: { type: 'ready' } })}
+          data-testid="ready"
+        >
+          {t('summary.ready')}
+          {seconds !== null ? <span className="btn-count">{seconds}</span> : null}
+        </button>
+      )}
+    </>
+  );
+
   return (
-    <Modal title={title} onClose={onClose} testId="summary">
+    <Modal title={title} onClose={onClose} footer={footer} testId="summary">
       <div className="stack">
         <p className="eyebrow">
           {t('summary.round', { n: last.no, contract: contractText(last.no, t) })}
@@ -293,30 +320,6 @@ export function RoundSummary({
             </li>
           ))}
         </ul>
-
-        {nextRound <= LAST_ROUND ? (
-          <p className="muted small">
-            {t('summary.next', { n: nextRound, contract: contractText(nextRound, t) })}{' '}
-            {t('summary.starter', { name: nameOf(nextStarter) })}
-          </p>
-        ) : null}
-
-        {ready ? (
-          <p className="muted center" role="status">
-            {t('summary.readyWait', { s: seconds ?? '' })}
-          </p>
-        ) : (
-          <button
-            type="button"
-            className="btn primary block"
-            disabled={busy}
-            onClick={() => void send({ op: 'play', action: { type: 'ready' } })}
-            data-testid="ready"
-          >
-            {t('summary.ready')}
-            {seconds !== null ? <span className="btn-count">{seconds}</span> : null}
-          </button>
-        )}
       </div>
     </Modal>
   );
@@ -356,8 +359,31 @@ export function GameOver({
     if (await leaveForGood()) navigate('/');
   };
 
+  const footer = (
+    <>
+      {host === you ? (
+        <button
+          type="button"
+          className="btn primary block"
+          disabled={busy}
+          onClick={() => void send({ op: 'rematch' })}
+          data-testid="rematch"
+        >
+          {t('over.rematch')}
+        </button>
+      ) : (
+        <p className="muted center" role="status">
+          {t('over.rematchWait', { name: snapshot.seats[host]?.name ?? '' })}
+        </p>
+      )}
+      <button type="button" className="btn quiet block" onClick={() => void leave()}>
+        {t('over.leave')}
+      </button>
+    </>
+  );
+
   return (
-    <Modal title={t('over.title')} onClose={onClose} wide testId="game-over">
+    <Modal title={t('over.title')} onClose={onClose} footer={footer} wide testId="game-over">
       <div className="stack">
         <p className="headline" data-testid="winner">
           {headline}
@@ -376,24 +402,6 @@ export function GameOver({
           })}
         </ol>
         <ScoreTable snapshot={snapshot} game={game} />
-        {host === you ? (
-          <button
-            type="button"
-            className="btn primary block"
-            disabled={busy}
-            onClick={() => void send({ op: 'rematch' })}
-            data-testid="rematch"
-          >
-            {t('over.rematch')}
-          </button>
-        ) : (
-          <p className="muted center" role="status">
-            {t('over.rematchWait', { name: snapshot.seats[host]?.name ?? '' })}
-          </p>
-        )}
-        <button type="button" className="btn quiet block" onClick={() => void leave()}>
-          {t('over.leave')}
-        </button>
       </div>
     </Modal>
   );

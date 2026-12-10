@@ -475,6 +475,20 @@ a {
   -webkit-overflow-scrolling: touch;
 }
 
+.sheet-body.has-foot {
+  padding-bottom: 12px;
+}
+
+.sheet-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 18px calc(16px + var(--safe-bottom));
+  border-top: 1px solid var(--line-soft);
+  background: rgba(0, 0, 0, 0.18);
+}
+
 @media (min-width: 640px) and (min-height: 520px) {
   .scrim {
     align-items: center;
@@ -490,6 +504,11 @@ a {
 
   .sheet-body {
     padding-bottom: 20px;
+  }
+
+  .sheet-foot {
+    padding-bottom: 16px;
+    border-radius: 0 0 20px 20px;
   }
 }
 

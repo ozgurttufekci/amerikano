@@ -67,8 +67,8 @@ interface HandProps {
   drawn: CardId | null;
   onToggle: (id: CardId) => void;
   onReorder: (cards: CardId[]) => void;
-  /** Reports the layout, so that card movement can tell when it changed. */
-  onLayout: (key: string) => void;
+  /** Reports the space the hand has, so that card movement can tell when it changed. */
+  onLayout: (geometry: string) => void;
 }
 
 export function Hand({ cards, selected, drawn, onToggle, onReorder, onLayout }: HandProps) {
@@ -100,11 +100,13 @@ export function Hand({ cards, selected, drawn, onToggle, onReorder, onLayout }: 
   const { width, cw } = size;
   const layout = handLayout(cards.length, width, cw, cw * 0.5);
   const rows = intoRows(cards, layout.perRow);
-  const layoutKey = `${width}:${cw}:${layout.perRow}:${layout.step}`;
+  // Only what the window decides (the number of cards is known to the caller),
+  // and nothing until the hand has been measured.
+  const geometry = width > 0 ? `${width}:${cw}` : '';
 
   useLayoutEffect(() => {
-    onLayout(layoutKey);
-  }, [layoutKey, onLayout]);
+    onLayout(geometry);
+  }, [geometry, onLayout]);
 
   const onDragEnd = (event: DragEndEvent): void => {
     const { active, over } = event;

@@ -36,6 +36,10 @@ export default defineConfig({
           AMK_BOT_MS: '40',
           AMK_STEAL_MS: '500',
           AMK_BREAK_MS: '4000',
+          AMK_AWAY_MS: '1500',
+          // Event streams are cut every few seconds, so every test also
+          // exercises the reconnection that happens every 270 s in production.
+          AMK_STREAM_MAX_MS: '4000',
           AMK_NO_RATE_LIMIT: '1',
         },
       },

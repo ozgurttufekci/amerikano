@@ -22,6 +22,8 @@ export interface StreamHandlers {
 
 /** Nothing for this long (the server sends a heartbeat every 15 s) means the connection is dead. */
 const STALL_MS = 40_000;
+/** Coming back to the page after a silence this long, the connection is replaced at once. */
+const QUIET_MS = 17_000;
 /** A hidden tab keeps its stream this long, then lets go to save server time. */
 const HIDDEN_GRACE_MS = 60_000;
 const MAX_BACKOFF_MS = 10_000;
@@ -35,6 +37,7 @@ export function openStream(code: string, token: string, handlers: StreamHandlers
   let failures = 0;
   let paused = false;
   let everOpen = false;
+  let lastData = Date.now();
 
   const clearTimers = (): void => {
     if (retry) clearTimeout(retry);
@@ -105,6 +108,7 @@ export function openStream(code: string, token: string, handlers: StreamHandlers
         const { done, value } = await reader.read();
         if (done) break;
         armStall();
+        lastData = Date.now();
         buffer += decoder.decode(value, { stream: true });
         let cut: number;
         while ((cut = buffer.indexOf('\n\n')) >= 0) {
@@ -158,7 +162,8 @@ export function openStream(code: string, token: string, handlers: StreamHandlers
     }
     if (hiddenTimer) clearTimeout(hiddenTimer);
     hiddenTimer = null;
-    if (paused) {
+    // A phone that was asleep may hold a connection that died without a word.
+    if (paused || Date.now() - lastData > QUIET_MS) {
       paused = false;
       failures = 0;
       void run();

@@ -198,7 +198,7 @@ export const en = {
   'summary.out': 'Out',
   'summary.total': 'Total',
   'summary.thisRound': 'This round',
-  'summary.next': 'Next: round {n}, {contract}',
+  'summary.next': 'Next: round {n}, {contract}.',
   'summary.starter': '{name} starts.',
   'summary.ready': 'Ready',
   'summary.readyWait': 'Waiting for the others… {s}',

@@ -200,7 +200,7 @@ export const tr: Record<Key, string> = {
   'summary.out': 'Bitti',
   'summary.total': 'Toplam',
   'summary.thisRound': 'Bu el',
-  'summary.next': 'Sıradaki: {n}. el, {contract}',
+  'summary.next': 'Sıradaki: {n}. el, {contract}.',
   'summary.starter': '{name} başlıyor.',
   'summary.ready': 'Hazır',
   'summary.readyWait': 'Diğerleri bekleniyor… {s}',

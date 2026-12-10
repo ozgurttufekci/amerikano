@@ -3,7 +3,8 @@
  *
  *   REDIS_URL or KV_URL   keep tables in Redis (set by the Upstash integration on Vercel)
  *   AMK_STREAM_MAX_MS     how long an event stream stays open (default 270 s)
- *   AMK_BOT_MS, AMK_STEAL_MS, AMK_BREAK_MS, AMK_SEED   timing and a fixed deal, for tests
+ *   AMK_BOT_MS, AMK_STEAL_MS, AMK_BREAK_MS, AMK_AWAY_MS, AMK_SEED
+ *                         timing and a fixed deal, for tests
  */
 
 import type { GameConfig } from '../engine';
@@ -44,10 +45,12 @@ async function build(): Promise<ApiContext> {
   const seed = number('AMK_SEED');
 
   const streamMaxMs = number('AMK_STREAM_MAX_MS') ?? 270_000;
+  const awayAfterMs = number('AMK_AWAY_MS');
   const service = new RoomService(store, {
     gameConfig,
     seed: seed === undefined ? null : [seed],
     leaseMs: streamMaxMs + 60_000,
+    ...(awayAfterMs === undefined ? {} : { awayAfterMs }),
   });
   return {
     service,

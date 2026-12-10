@@ -178,7 +178,7 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
   const [choice, setChoice] = useState<Choice | null>(null);
   const [sheet, setSheet] = useState<'scores' | 'menu' | null>(null);
   const [resultHidden, setResultHidden] = useState(false);
-  const [handLayoutKey, setHandLayoutKey] = useState('');
+  const [handGeometry, setHandGeometry] = useState('');
   // The player's answer to a steal offer, shown at once while it travels to the server.
   const [answered, setAnswered] = useState<{ card: CardId; want: boolean } | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -217,7 +217,8 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
   useCardMotion(
     root,
     snapshot.version,
-    `${handLayoutKey}|${hand.join(' ')}`,
+    hand.join(' '),
+    handGeometry,
     snapshot.events,
     you,
     skipMotion,
@@ -681,7 +682,7 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
           drawn={live && moves.myTurn ? game.drawn : null}
           onToggle={toggle}
           onReorder={reorder}
-          onLayout={setHandLayoutKey}
+          onLayout={setHandGeometry}
         />
         <div className="me">
           <div className="me-tag">

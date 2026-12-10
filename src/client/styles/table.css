@@ -225,8 +225,10 @@
 }
 
 .seat-total {
+  flex: none;
   color: var(--cream-dim);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .seat-total::before {
@@ -663,10 +665,16 @@
 
 .me-tag {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 7px;
   min-width: 0;
   font-size: 0.9rem;
+}
+
+.me-tag .seat-face,
+.me-tag .badge {
+  flex: none;
 }
 
 .me-tag .seat-face {
@@ -1111,6 +1119,76 @@
 
   .status {
     font-size: 1rem;
+  }
+}
+
+/* ------------------------------------------------------- small phones */
+
+@media (max-height: 700px) and (orientation: portrait) {
+  .bar {
+    padding-top: 5px;
+  }
+
+  .seats {
+    padding-top: 2px;
+  }
+
+  .seat-face {
+    width: 40px;
+    height: 40px;
+  }
+
+  .seat-face .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 0.95rem;
+  }
+
+  .seat-meta {
+    min-height: 0;
+  }
+
+  .seat-meta .seat-total {
+    display: none;
+  }
+
+  .ticker {
+    display: none;
+  }
+
+  /* Piles on the left and melds beside them, to leave the melds some room. */
+  .centre {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 4px 12px;
+    padding: 4px 8px;
+  }
+
+  .piles {
+    --cw: 42px;
+    gap: 12px;
+    padding-top: 8px;
+  }
+
+  .pile-label {
+    display: none;
+  }
+
+  .melds {
+    --cw: 30px;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 8px 2px 6px 4px;
+  }
+
+  .melds-empty {
+    padding-top: 22px;
+    font-size: 0.8rem;
+  }
+
+  .me {
+    min-height: 38px;
   }
 }
 

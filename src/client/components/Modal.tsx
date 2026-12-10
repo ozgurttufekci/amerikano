@@ -6,12 +6,14 @@ interface ModalProps {
   children: ReactNode;
   /** Omit to make a dialog that the player has to answer. */
   onClose?: () => void;
+  /** Stays in view below the scrolling content: the place for the main action. */
+  footer?: ReactNode;
   wide?: boolean;
   testId?: string;
 }
 
 /** A dialog: a sheet from the bottom on phones, a centred panel on larger screens. */
-export function Modal({ title, children, onClose, wide = false, testId }: ModalProps) {
+export function Modal({ title, children, onClose, footer, wide = false, testId }: ModalProps) {
   const t = useT();
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -68,7 +70,8 @@ export function Modal({ title, children, onClose, wide = false, testId }: ModalP
             </button>
           ) : null}
         </div>
-        <div className="sheet-body">{children}</div>
+        <div className={`sheet-body ${footer ? 'has-foot' : ''}`}>{children}</div>
+        {footer ? <div className="sheet-foot">{footer}</div> : null}
       </div>
     </div>
   );

@@ -5,6 +5,8 @@ of three and a run of three, that you must lay down before you can do anything e
 contracts get harder as the game goes on. This is an online table for it: two to six players,
 on phones or computers, with computer players to fill the empty seats.
 
+Play it at <https://amerikano-game.vercel.app>.
+
 ## What you get
 
 - Tables you join with a four-letter code or a link. No accounts.
@@ -125,6 +127,11 @@ instance and can vanish at any moment; the start page says so.
 
 Choose a function region close to the Redis region (project **Settings → Functions**).
 
+A project that already exists may need two settings changed. The event streams stay open for
+up to 300 seconds, which needs **Fluid compute** (new projects have it switched on). And the
+root directory and framework preset must not be left over from another layout: the root
+directory is the repository root, and the preset is **Other**.
+
 ### Settings
 
 | Variable              | Meaning                                             |
@@ -140,7 +147,8 @@ The remaining `AMK_` variables in `src/server/context.ts` speed the game up for 
 - `tests/engine`: the rules, including whole games played by computer players and randomly
   generated moves that must never break the game's invariants.
 - `tests/server`: tables, the API and the event stream, and the Redis store with two server
-  instances sharing one database, including what happens when its connections drop.
+  instances sharing one database, including what happens when its connections drop. Also the
+  route table of the Vercel deployment, run through a model of Vercel's router.
 - `tests/client`: which moves the table offers for a selection of cards.
 - `e2e`: a robot plays rounds and a whole game through the real interface, at desktop and
   phone size, and covers joining, reloading, losing the connection, leaving and handing a

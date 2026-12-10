@@ -59,6 +59,8 @@ const MAX_WRITE_ATTEMPTS = 8;
 const SLOW_TURN_MS = 120_000;
 /** Minimum gap between two reactions from one seat. */
 const REACTION_GAP_MS = 1_200;
+/** Streams remembered per seat; more than a person has tabs. */
+const MAX_CONNS = 6;
 
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -85,8 +87,7 @@ function humanSeat(name: string, token: string, now: number): SeatDoc {
     name,
     bot: false,
     tokenHash: hashToken(token),
-    conn: null,
-    connAt: 0,
+    conns: [],
     goneAt: now,
     away: false,
     left: false,
@@ -98,8 +99,7 @@ function botSeat(name: string): SeatDoc {
     name,
     bot: true,
     tokenHash: '',
-    conn: null,
-    connAt: 0,
+    conns: [],
     goneAt: null,
     away: false,
     left: false,
@@ -212,9 +212,10 @@ export class RoomService {
     }
     for (const seat of room.seats) {
       if (seat.bot || seat.left) continue;
-      if (seat.conn !== null) due = Math.min(due, seat.connAt + this.leaseMs);
-      else if (!seat.away && seat.goneAt !== null)
+      for (const conn of seat.conns) due = Math.min(due, conn.at + this.leaseMs);
+      if (seat.conns.length === 0 && !seat.away && seat.goneAt !== null) {
         due = Math.min(due, seat.goneAt + this.awayAfterMs);
+      }
     }
     return due === Infinity ? null : due;
   }
@@ -226,9 +227,13 @@ export class RoomService {
     const { room, now } = change;
     for (const seat of room.seats) {
       if (seat.bot || seat.left) continue;
-      if (seat.conn !== null) {
-        if (now - seat.connAt >= this.leaseMs) {
-          seat.conn = null;
+      if (seat.conns.length > 0) {
+        // A stream whose close was never recorded (its server went away)
+        // counts as closed once it is older than any stream can be.
+        const open = seat.conns.filter((conn) => now - conn.at < this.leaseMs);
+        if (open.length === seat.conns.length) continue;
+        seat.conns = open;
+        if (open.length === 0) {
           seat.goneAt = now;
           seat.away = true;
         }
@@ -247,28 +252,43 @@ export class RoomService {
   /**
    * Loads a table, applies due automatic steps and then `fn`, and saves the
    * result if the table has not changed in the meantime; otherwise retries.
+   *
+   * A write can succeed without this process hearing of it, when the
+   * connection to the store drops before the answer arrives. So before
+   * trying again it checks whether the table is already what it wanted to
+   * write, and does not apply the change a second time.
    */
   private async mutate<T>(code: string, fn: (change: Change) => T): Promise<Mutation<T>> {
+    let unconfirmed: { json: string; outcome: Mutation<T> } | null = null;
+    let removing: Mutation<T> | null = null;
     for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt++) {
       const current = await this.store.get(code);
-      if (!current) throw new ApiError('not_found');
+      if (!current) {
+        if (removing) return removing;
+        throw new ApiError('not_found');
+      }
       const before = JSON.stringify(current);
+      if (unconfirmed && unconfirmed.json === before) return unconfirmed.outcome;
       const change: Change = { room: current, now: this.now(), events: [], remove: false };
       this.runDue(change);
       const result = fn(change);
       const { room, events } = change;
 
       if (change.remove) {
-        await this.store.remove(code);
-        await this.store.publish(code, { kind: 'gone' });
-        return { room: null, events, result };
+        // Not if the table changed in the meantime: someone may just have sat down.
+        removing = { room: null, events, result };
+        if (await this.store.remove(code, room.version)) return removing;
+        continue;
       }
+      removing = null;
       if (JSON.stringify(room) === before) return { room, events, result };
 
       const expected = room.version;
       room.version = expected + 1;
       room.updatedAt = change.now;
-      if (await this.store.replace(room, expected, events)) return { room, events, result };
+      const outcome = { room, events, result };
+      if (await this.store.replace(room, expected, events)) return outcome;
+      unconfirmed = { json: JSON.stringify(room), outcome };
     }
     throw new ApiError('conflict');
   }
@@ -321,8 +341,9 @@ export class RoomService {
     const { room, result } = await this.mutate(code, ({ room, now }) => {
       const index = this.auth(room, token);
       const seat = room.seats[index];
-      seat.conn = conn;
-      seat.connAt = now;
+      seat.conns = seat.conns.filter((open) => open.id !== conn);
+      seat.conns.push({ id: conn, at: now });
+      if (seat.conns.length > MAX_CONNS) seat.conns.splice(0, seat.conns.length - MAX_CONNS);
       seat.goneAt = null;
       seat.away = false;
       return index;
@@ -330,16 +351,17 @@ export class RoomService {
     return { room: room!, seat: result };
   }
 
-  /** Records that a stream closed, unless a newer one has already taken over. */
+  /** Records that a stream closed. The seat is gone only when it has no other stream open. */
   async disconnect(code: string, tokenHash: string, conn: string): Promise<void> {
     try {
       await this.mutate(code, ({ room, now }) => {
         const index = this.seatOf(room, tokenHash);
         if (index < 0) return;
         const seat = room.seats[index];
-        if (seat.conn !== conn) return;
-        seat.conn = null;
-        seat.goneAt = now;
+        const open = seat.conns.filter((other) => other.id !== conn);
+        if (open.length === seat.conns.length) return;
+        seat.conns = open;
+        if (open.length === 0) seat.goneAt = now;
       });
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
@@ -500,7 +522,7 @@ export class RoomService {
           const leaving = room.seats[seat];
           leaving.left = true;
           leaving.tokenHash = '';
-          leaving.conn = null;
+          leaving.conns = [];
           leaving.away = false;
           if (room.game && room.phase === 'playing') {
             const step = setAuto(room.game, seat, true, now);

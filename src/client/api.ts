@@ -72,6 +72,7 @@ export async function sendCommand(
     .snapshot;
 }
 
-export function health(): Promise<HealthResponse> {
-  return request('/api/health');
+/** With `deep`, the server also checks that updates travel through its storage and back. */
+export function health(deep = false): Promise<HealthResponse> {
+  return request(deep ? '/api/health?deep=1' : '/api/health');
 }

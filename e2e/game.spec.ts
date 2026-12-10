@@ -10,6 +10,7 @@ import {
   startGame,
   test,
 } from './helpers';
+import { steadyUrl } from '../playwright.config';
 
 test('two people and a computer player play a round together', async ({ browser }) => {
   const hostContext = await browser.newContext();
@@ -157,6 +158,7 @@ test('the game is available in Turkish, with its rules', async ({ page }) => {
 test('the connection check reports a live stream', async ({ page }) => {
   await page.goto('/diag');
   await expect(page.getByTestId('diag-server')).toContainText('Memory');
+  await expect(page.getByTestId('diag-echo')).toHaveAttribute('data-ok', 'true');
   await page.getByTestId('diag-run').click();
   await expect(page.getByTestId('diag-stream')).toHaveAttribute('data-state', 'ok', {
     timeout: 20_000,
@@ -329,4 +331,64 @@ test('reactions are seen by everyone at the table', async ({ browser }) => {
 
   await hostContext.close();
   await guestContext.close();
+});
+
+test('the start page offers the way back to a table, but not to one that is gone', async ({
+  page,
+}) => {
+  const code = await createTable(page, 'Back');
+  // A seat at a table that no longer exists, left over in this browser.
+  await page.evaluate(() => {
+    const seats = JSON.parse(localStorage.getItem('amk.sessions') ?? '{}');
+    seats.ZZZZ = { token: 'x'.repeat(22), name: 'Back', at: Date.now() };
+    localStorage.setItem('amk.sessions', JSON.stringify(seats));
+  });
+
+  await page.goto('/');
+  const back = page.getByRole('button', { name: `Back to table ${code}` });
+  await expect(back).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to table ZZZZ' })).toHaveCount(0);
+  expect(
+    await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('amk.sessions')!))),
+  ).toEqual([code]);
+
+  await back.click();
+  await expect(page.getByTestId('lobby')).toBeVisible();
+  await expect(page.getByTestId('lobby-seat')).toHaveCount(1);
+});
+
+test('a table that seems stuck gets a fresh connection', async ({ page }) => {
+  test.skip(!steadyUrl, 'needs the server that keeps its streams open');
+  await page.goto(`${steadyUrl}/`);
+  await page.getByTestId('name').fill('Clock');
+  await page.getByTestId('create').click();
+  await addBots(page, 1);
+  await startGame(page);
+  const before = (await snap(page))!;
+  expect(before.game!.turn).toBe(before.you);
+  expect(before.game!.turnDeadline).not.toBeNull();
+
+  let streams = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith('/events')) streams++;
+  });
+
+  // The device's clock jumps ahead. To the page the turn's time now seems
+  // long over, and yet nothing has happened: the table looks stuck.
+  await page.clock.setFixedTime(Date.now() + 200_000);
+
+  // It opens a new connection, which also measures the clocks again.
+  await expect.poll(() => streams, { timeout: 8_000 }).toBe(1);
+  await expect
+    .poll(() => page.evaluate(() => window.__amk!.table().offset), { timeout: 8_000 })
+    .toBeLessThan(-150_000);
+  // Once is enough: the table no longer looks stuck.
+  await page.waitForTimeout(3_000);
+  expect(streams).toBe(1);
+
+  // Nothing was lost, and play goes on.
+  const now = (await snap(page))!;
+  expect(now.game!.hand).toEqual(before.game!.hand);
+  await perform(page, now, { type: 'draw' });
+  await expect(page.getByTestId('hand').locator('[data-card]')).toHaveCount(14);
 });

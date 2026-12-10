@@ -374,32 +374,202 @@ describe('presence', () => {
     expect((await room()).seats.map((s) => s.away)).toEqual([false, true]);
 
     await service.connect(code, tokens[1], 'c3');
-    expect((await room()).seats[1]).toMatchObject({ away: false, conn: 'c3' });
+    const back = (await room()).seats[1];
+    expect(back.away).toBe(false);
+    expect(back.conns.map((conn) => conn.id)).toEqual(['c3']);
   });
 
-  it('ignores the close of a stream that has already been replaced', async () => {
-    const { service, code, tokens, room } = await table(['Ada', 'Leo']);
+  it('keeps a seat present when a stream that has been replaced closes', async () => {
+    const { service, clock, code, tokens, room } = await table(['Ada', 'Leo']);
     await service.connect(code, tokens[0], 'old');
     await service.connect(code, tokens[0], 'new');
+    await service.disconnect(code, hashToken(tokens[0]), 'old');
+    const seat = (await room()).seats[0];
+    expect(seat.conns.map((conn) => conn.id)).toEqual(['new']);
+    expect(seat.goneAt).toBeNull();
+
+    // Closing it a second time, or closing a stream that was never recorded, changes nothing.
     const version = (await room()).version;
     await service.disconnect(code, hashToken(tokens[0]), 'old');
+    await service.disconnect(code, hashToken(tokens[0]), 'unknown');
     expect((await room()).version).toBe(version);
-    expect((await room()).seats[0].conn).toBe('new');
+    clock.now += 60_000;
+    await service.tick(code);
+    expect((await room()).seats[0].away).toBe(false);
   });
 
-  it('treats a connection that was never renewed as dead', async () => {
+  it('keeps a seat present for as long as any of its streams is open', async () => {
+    // Two tabs: closing the one that was opened last must not make the player look away.
+    const { service, clock, code, tokens, room } = await table(['Ada', 'Leo']);
+    await service.connect(code, tokens[0], 'tab1');
+    clock.now += 1_000;
+    await service.connect(code, tokens[0], 'tab2');
+    await service.disconnect(code, hashToken(tokens[0]), 'tab2');
+    clock.now += 60_000;
+    await service.tick(code);
+    expect((await room()).seats[0]).toMatchObject({ away: false, goneAt: null });
+
+    await service.disconnect(code, hashToken(tokens[0]), 'tab1');
+    expect((await room()).seats[0].goneAt).toBe(clock.now);
+    clock.now += 20_000;
+    await service.tick(code);
+    expect((await room()).seats[0].away).toBe(true);
+  });
+
+  it('treats a stream whose close was never recorded as closed after its lease', async () => {
     const { service, clock, code, tokens, room } = await table(['Ada', 'Leo']);
     await service.connect(code, tokens[0], 'c1');
     expect(service.nextWake(await room())).toBe(clock.now + 20_000);
-    clock.now += 330_000;
+    clock.now += 200_000;
+    await service.connect(code, tokens[0], 'c2');
+    // The first stream's lease runs out; the second keeps the seat present.
+    clock.now += 130_000;
     await service.tick(code);
-    expect((await room()).seats[0]).toMatchObject({ away: true, conn: null });
+    const seat = (await room()).seats[0];
+    expect(seat.conns.map((conn) => conn.id)).toEqual(['c2']);
+    expect(seat.away).toBe(false);
+
+    clock.now += 200_000;
+    await service.tick(code);
+    expect((await room()).seats[0]).toMatchObject({ away: true, conns: [] });
+  });
+
+  it('remembers only a handful of streams per seat', async () => {
+    const { service, code, tokens, room } = await table(['Ada', 'Leo']);
+    for (let i = 0; i < 9; i++) await service.connect(code, tokens[0], `c${i}`);
+    expect((await room()).seats[0].conns.map((conn) => conn.id)).toEqual([
+      'c3',
+      'c4',
+      'c5',
+      'c6',
+      'c7',
+      'c8',
+    ]);
   });
 
   it('survives a disconnect for a table that no longer exists', async () => {
     const { service } = setup();
     await expect(service.disconnect('ZZZZ', 'x', 'c')).resolves.toBeUndefined();
     expect(await service.tick('ZZZZ')).toBeNull();
+  });
+});
+
+describe('a write whose answer was lost', () => {
+  it('is not applied a second time', async () => {
+    const { service, store, code, tokens, room } = await table(['Ada', 'Leo']);
+    // The store saves the change but reports failure, as when the
+    // connection drops before the answer arrives.
+    const replace = store.replace.bind(store);
+    let lose = true;
+    store.replace = async (...args: Parameters<typeof replace>) => {
+      const ok = await replace(...args);
+      if (lose && ok) {
+        lose = false;
+        return false;
+      }
+      return ok;
+    };
+
+    const after = (await service.command(code, tokens[0], { op: 'addBot' }))!;
+    expect(after.seats.map((seat) => seat.bot)).toEqual([false, false, true]);
+    expect(after.seats).toHaveLength(3);
+    expect((await room()).seats).toHaveLength(3);
+    expect((await room()).version).toBe(after.version);
+  });
+
+  it('does not turn a move that was made into an error', async () => {
+    const { service, store, code, tokens, room } = await table(['Ada', 'Leo'], 0, true);
+    const replace = store.replace.bind(store);
+    let lose = true;
+    store.replace = async (...args: Parameters<typeof replace>) => {
+      const ok = await replace(...args);
+      if (lose && ok) {
+        lose = false;
+        return false;
+      }
+      return ok;
+    };
+
+    const drawn = (await service.command(code, tokens[0], {
+      op: 'play',
+      action: { type: 'draw' },
+    }))!;
+    expect(drawn.game!.hand).toHaveLength(14);
+    expect(drawn.events.map((event) => event.t)).toEqual(['draw']);
+    expect((await room()).game!.round.hands[0]).toHaveLength(14);
+  });
+
+  it('still retries when someone else changed the table', async () => {
+    const { service, store, code, tokens, room } = await table(['Ada', 'Leo']);
+    // Another change lands between the read and the write.
+    const replace = store.replace.bind(store);
+    let racing = true;
+    store.replace = async (...args: Parameters<typeof replace>) => {
+      if (racing) {
+        racing = false;
+        await service.command(code, tokens[0], { op: 'settings', settings: { turnSeconds: 45 } });
+      }
+      return replace(...args);
+    };
+    const after = (await service.command(code, tokens[0], { op: 'addBot' }))!;
+    expect(after.seats).toHaveLength(3);
+    expect(after.settings.turnSeconds).toBe(45);
+    expect((await room()).seats).toHaveLength(3);
+  });
+
+  it('counts a table as closed when the answer to closing it was lost', async () => {
+    const { service, store, code, tokens } = await table(['Ada']);
+    const remove = store.remove.bind(store);
+    store.remove = async (...args: Parameters<typeof remove>) => {
+      await remove(...args);
+      return false;
+    };
+    expect(await service.command(code, tokens[0], { op: 'leave' })).toBeNull();
+    expect(await store.get(code)).toBeNull();
+  });
+});
+
+describe('closing a table', () => {
+  it('tells listeners that the table is gone', async () => {
+    const { store, code, send } = await table(['Ada']);
+    const seen: RoomMessage[] = [];
+    await store.subscribe(code, (message) => seen.push(message));
+    expect(await send(0, { op: 'leave' })).toBeNull();
+    await Promise.resolve();
+    expect(seen).toEqual([{ kind: 'gone' }]);
+    expect(await store.get(code)).toBeNull();
+  });
+
+  it('does not delete a table that someone joined in the meantime', async () => {
+    const { service, store, code, tokens } = await table(['Ada']);
+    // Leo's join lands after Ada's leave has read the table and before it deletes it.
+    const read = store.get.bind(store);
+    let pending = true;
+    store.get = async (target: string) => {
+      const doc = await read(target);
+      if (pending) {
+        pending = false;
+        await service.join(code, 'Leo');
+      }
+      return doc;
+    };
+
+    expect(await service.command(code, tokens[0], { op: 'leave' })).toBeNull();
+    const after = (await read(code))!;
+    expect(after.seats.map((seat) => seat.name)).toEqual(['Leo']);
+    expect(after.host).toBe(0);
+    expect(await codeOf(() => service.command(code, tokens[0], { op: 'start' }))).toBe(
+      'unauthorized',
+    );
+  });
+
+  it('deletes only the version it was asked to delete', async () => {
+    const { store, code, room } = await table(['Ada']);
+    const version = (await room()).version;
+    expect(await store.remove(code, version - 1)).toBe(false);
+    expect(await store.get(code)).not.toBeNull();
+    expect(await store.remove(code, version)).toBe(true);
+    expect(await store.remove(code, version)).toBe(false);
   });
 });
 

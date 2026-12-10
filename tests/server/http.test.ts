@@ -162,7 +162,20 @@ describe('routes', () => {
     const response = await call('GET', '/api/health');
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.json()).toMatchObject({ ok: true, store: 'memory', volatile: false });
+    const body = await response.json();
+    expect(body).toMatchObject({ ok: true, store: 'memory', volatile: false });
+    expect(body).not.toHaveProperty('echoMs');
+  });
+
+  it('checks on request that messages travel through the store', async () => {
+    const { call, store } = server();
+    expect(await (await call('GET', '/api/health?deep=1')).json()).toMatchObject({ echoMs: 0 });
+    store.echo = async () => {
+      throw new Error('deaf');
+    };
+    const failed = await call('GET', '/api/health?deep=1');
+    expect(failed.status).toBe(200);
+    expect(await failed.json()).toMatchObject({ ok: true, echoMs: null });
   });
 
   it('answers unknown paths, methods and codes with not_found', async () => {
@@ -312,9 +325,81 @@ describe('the event stream', () => {
     await second.snap();
     expect(await first.next()).toBeNull();
     const seat = (await store.get(code))!.seats[0];
-    expect(seat.conn).not.toBeNull();
+    expect(seat.conns).toHaveLength(1);
     expect(seat.goneAt).toBeNull();
     await second.close();
+  });
+
+  it('does not send a snapshot twice', async () => {
+    const { post, stream, table } = server();
+    const { code, tokens } = await table(['Ada', 'Leo']);
+    const ada = await stream(code, tokens[0]);
+    const first = await ada.snap();
+    await post(`/api/rooms/${code}/actions`, { op: 'addBot' }, tokens[0]);
+    // The stream's own registration comes back as a change; it is not repeated.
+    const second = await ada.snap();
+    expect(second.version).toBe(first.version + 1);
+    expect(second.seats).toHaveLength(3);
+  });
+
+  it('delivers a change that lands while the stream is being set up', async () => {
+    const { post, stream, table, store } = server();
+    const { code, tokens } = await table(['Ada', 'Leo']);
+    // Ada changes a setting right after Leo's stream has registered and
+    // before it has started sending.
+    const replace = store.replace.bind(store);
+    let pending = true;
+    store.replace = async (...args: Parameters<typeof replace>) => {
+      const ok = await replace(...args);
+      if (pending) {
+        pending = false;
+        await post(
+          `/api/rooms/${code}/actions`,
+          { op: 'settings', settings: { turnSeconds: 45 } },
+          tokens[0],
+        );
+      }
+      return ok;
+    };
+
+    const leo = await stream(code, tokens[1]);
+    const first = await leo.snap();
+    expect(first.settings.turnSeconds).toBe(90);
+    const second = await leo.snap();
+    expect(second.settings.turnSeconds).toBe(45);
+    expect(second.version).toBe(first.version + 1);
+  });
+
+  it('records nothing for a request whose client has already gone', async () => {
+    const { call, ctx, store, table } = server();
+    const { code, tokens } = await table(['Ada', 'Leo']);
+    const before = (await store.get(code))!.version;
+    const gone = new AbortController();
+    gone.abort();
+    const response = await call('GET', `/api/rooms/${code}/events`, {
+      token: tokens[0],
+      signal: gone.signal,
+    });
+    expect(response.status).toBe(204);
+    expect((await store.get(code))!.version).toBe(before);
+    expect(ctx.hub.size).toBe(0);
+  });
+
+  it('keeps a player present while one of their two tabs stays open', async () => {
+    const { stream, table, store } = server();
+    const { code, tokens } = await table(['Ada', 'Leo']);
+    const tab1 = await stream(code, tokens[0]);
+    await tab1.snap();
+    const closing = new AbortController();
+    const tab2 = await stream(code, tokens[0], closing.signal);
+    await tab2.snap();
+    closing.abort();
+
+    // Well past the time after which a seat without a stream is shown as away.
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const seat = (await store.get(code))!.seats[0];
+    expect(seat.conns).toHaveLength(1);
+    expect(seat.away).toBe(false);
   });
 
   it('notices when a player goes away and shows it to the others', async () => {
@@ -387,5 +472,39 @@ describe('the event stream', () => {
     }
     await reader.cancel();
     expect(text).toContain(': hb\n\n');
+  });
+});
+
+describe('the hub', () => {
+  it('is not set back by a state that is older than the one it knows', async () => {
+    const { ctx, post, service, store, table } = server();
+    const { code, tokens } = await table(['Ada'], 1);
+    // An old state in which nothing is due: the only player is away and no game is on.
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    await service.tick(code);
+    const stale = (await store.get(code))!;
+    expect(service.nextWake(stale)).toBeNull();
+
+    await ctx.hub.join(code, () => {});
+    await post(`/api/rooms/${code}/actions`, { op: 'start' }, tokens[0]);
+    const taken = (
+      await post(`/api/rooms/${code}/actions`, { op: 'play', action: { type: 'take' } }, tokens[0])
+    ).json.snapshot as Snapshot;
+    await post(
+      `/api/rooms/${code}/actions`,
+      { op: 'play', action: { type: 'discard', card: taken.game!.hand[0] } },
+      tokens[0],
+    );
+    // The hub has heard that the computer player is to move. The old state turns up late.
+    await Promise.resolve();
+    ctx.hub.observe(stale);
+
+    const deadline = Date.now() + 2_000;
+    let turn = 1;
+    while (turn !== 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      turn = (await store.get(code))!.game!.round.turn;
+    }
+    expect(turn).toBe(0);
   });
 });

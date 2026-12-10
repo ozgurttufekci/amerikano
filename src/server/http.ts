@@ -43,6 +43,8 @@ export interface ApiContext {
 }
 
 const MAX_BODY_BYTES = 16 * 1024;
+/** Changes kept for a stream that is still being set up; each one is a complete snapshot. */
+const MAX_EARLY_MESSAGES = 8;
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -155,26 +157,45 @@ async function openEvents(
     }
   };
 
-  const listener = (message: RoomMessage): void => {
-    if (!live) return;
+  /** Version of the newest snapshot written to this stream. */
+  let sent = 0;
+  /** Changes that arrived while the stream was being set up. */
+  const early: RoomMessage[] = [];
+
+  const handle = (message: RoomMessage): void => {
     if (message.kind === 'fx') {
       write(sse('fx', message.reaction));
-    } else if (message.kind === 'update') {
+    } else if (message.kind === 'gone') {
+      write(sse('bye', { reconnect: false, reason: 'closed' }));
+      void finish(false);
+    } else if (message.room.version > sent) {
       const seat = ctx.service.seatOf(message.room, tokenHash);
       if (seat < 0) {
         write(sse('bye', { reconnect: false, reason: 'removed' }));
         void finish(false);
       } else {
+        sent = message.room.version;
         write(sse('snap', ctx.service.snapshot(message.room, seat, message.events)));
       }
-    } else {
-      write(sse('bye', { reconnect: false, reason: 'closed' }));
-      void finish(false);
+    }
+  };
+
+  const listener = (message: RoomMessage): void => {
+    if (closed) return;
+    if (live) handle(message);
+    else {
+      early.push(message);
+      if (early.length > MAX_EARLY_MESSAGES) early.shift();
     }
   };
 
   // Listen before registering, so that no change can slip in between.
   const leave = await ctx.hub.join(code, listener);
+  if (request.signal.aborted) {
+    // The client has already gone; do not record a connection for it.
+    leave();
+    return new Response(null, { status: 204 });
+  }
 
   const finish = async (planned: boolean): Promise<void> => {
     if (closed) return;
@@ -186,7 +207,8 @@ async function openEvents(
     leave();
     try {
       // After a planned close the client reconnects at once. Waiting a moment
-      // lets the new stream register first, and then this is a no-op.
+      // lets the new stream register first, so that the seat is never
+      // recorded as having no connection.
       if (planned) await new Promise((resolve) => setTimeout(resolve, ctx.rotateGraceMs));
       await ctx.service.disconnect(code, tokenHash, conn);
     } catch (error) {
@@ -211,7 +233,11 @@ async function openEvents(
     start(c) {
       controller = c;
       live = true;
+      sent = connected.room.version;
       write(sse('snap', ctx.service.snapshot(connected.room, connected.seat)));
+      // Anything newer that arrived in the meantime follows at once.
+      // Reactions from before the stream opened are not worth showing.
+      for (const message of early.splice(0)) if (message.kind !== 'fx') handle(message);
       ctx.hub.observe(connected.room);
       heartbeat = setInterval(() => write(': hb\n\n'), ctx.heartbeatMs);
       lifetime = setTimeout(() => void finish(true), ctx.streamMaxMs);
@@ -279,6 +305,16 @@ async function route(request: Request, ctx: ApiContext): Promise<Response> {
       commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
       storeMs,
     };
+    // The connection check also asks whether updates get from the store back to this server.
+    if (url.searchParams.get('deep') === '1') {
+      if (!allow(ctx, `h:${clientKey(request)}`, 20, 60_000)) return failure('too_many_requests');
+      try {
+        body.echoMs = Math.round(await ctx.service.store.echo());
+      } catch (error) {
+        ctx.log('store echo failed', error);
+        body.echoMs = null;
+      }
+    }
     return json(200, body);
   }
 

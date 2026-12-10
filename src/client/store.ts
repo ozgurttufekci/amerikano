@@ -10,8 +10,9 @@ import type { Command, Reaction, Snapshot } from '../protocol';
 import { ApiFault, sendCommand, type FaultCode } from './api';
 import { cardText } from './game/cardText';
 import { tNow, type Key, type Params } from './i18n';
-import { forgetSession } from './sessions';
+import { forgetSession, touchSession } from './sessions';
 import { play, type SoundName } from './sound';
+import { looksStuck } from './stall';
 import { openStream, type StreamEnd, type StreamStatus } from './stream';
 
 export interface LogEntry {
@@ -67,9 +68,17 @@ const TOAST_MS = 3_800;
 
 export const useTable = create<TableState>(() => ({ ...EMPTY }));
 
+/** How often the table is checked for having got stuck, and the least time between two cures. */
+const WATCH_EVERY_MS = 2_000;
+const RECONNECT_GAP_MS = 20_000;
+
 let closeStream: (() => void) | null = null;
+let watcher: ReturnType<typeof setInterval> | null = null;
 let nextId = 1;
 let offsetKnown = false;
+/** When the last change arrived, and when the connection was last replaced, by this device's clock. */
+let changedAt = 0;
+let replacedAt = 0;
 
 /** The server's clock, as closely as this device can tell. */
 export function serverNow(): number {
@@ -243,6 +252,7 @@ export function applySnapshot(snapshot: Snapshot): void {
     if (entry) entries.push({ ...entry, id: nextId++ });
   }
 
+  changedAt = Date.now();
   useTable.setState({
     snapshot: contiguous || previous === null ? snapshot : { ...snapshot, events: [] },
     offset,
@@ -260,17 +270,18 @@ export function applySnapshot(snapshot: Snapshot): void {
   }
 }
 
-/** Sits down at a table: opens the live connection and keeps it open. */
-export function enterTable(code: string, token: string, initial: Snapshot | null = null): void {
+/** Opens the live connection to a table, in place of the one that was open. */
+function connect(code: string, token: string): void {
   closeStream?.();
+  // Each connection measures the clock difference afresh, in case this device's clock was changed.
   offsetKnown = false;
-  useTable.setState({ ...EMPTY, code, token, conn: 'connecting' });
-  if (initial) applySnapshot(initial);
   closeStream = openStream(code, token, {
     onSnapshot: applySnapshot,
     onReaction: addReaction,
     onStatus: (conn) => {
-      if (useTable.getState().conn !== conn) useTable.setState({ conn });
+      if (useTable.getState().conn === conn) return;
+      useTable.setState({ conn });
+      if (conn === 'open') touchSession(code);
     },
     onEnd: (ended) => {
       forgetSession(code);
@@ -280,8 +291,35 @@ export function enterTable(code: string, token: string, initial: Snapshot | null
   });
 }
 
+/** Replaces the connection when the table has stopped moving although the server owes a move. */
+function watch(): void {
+  const { code, token, snapshot, conn } = useTable.getState();
+  if (!code || !token || !snapshot || conn !== 'open' || document.hidden) return;
+  const now = Date.now();
+  if (now - replacedAt < RECONNECT_GAP_MS) return;
+  if (!looksStuck(snapshot, serverNow(), now - changedAt)) return;
+  replacedAt = now;
+  connect(code, token);
+}
+
+/** Sits down at a table: opens the live connection and keeps it open. */
+export function enterTable(code: string, token: string, initial: Snapshot | null = null): void {
+  closeStream?.();
+  closeStream = null;
+  offsetKnown = false;
+  useTable.setState({ ...EMPTY, code, token, conn: 'connecting' });
+  changedAt = Date.now();
+  replacedAt = 0;
+  if (initial) applySnapshot(initial);
+  connect(code, token);
+  if (watcher) clearInterval(watcher);
+  watcher = setInterval(watch, WATCH_EVERY_MS);
+}
+
 /** Closes the connection without giving up the seat. */
 export function exitTable(): void {
+  if (watcher) clearInterval(watcher);
+  watcher = null;
   closeStream?.();
   closeStream = null;
   useTable.setState({ ...EMPTY });

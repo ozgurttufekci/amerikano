@@ -48,13 +48,31 @@ function Message({
   );
 }
 
+/** Shown while the table is being reached; offers the connection check if that takes long. */
 function Waiting({ text }: { text: string }) {
+  const t = useT();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 7_000);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <main className="page">
       <div className="column">
         <p className="muted center" role="status">
           {text}
         </p>
+        {slow ? (
+          <section className="plaque stack center">
+            <p>{t('conn.slow')}</p>
+            <button type="button" className="btn block" onClick={() => navigate('/diag')}>
+              {t('diag.title')}
+            </button>
+            <button type="button" className="btn quiet block" onClick={() => navigate('/')}>
+              {t('common.home')}
+            </button>
+          </section>
+        ) : null}
       </div>
     </main>
   );

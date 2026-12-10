@@ -15,6 +15,8 @@ interface Entry {
   timer: ReturnType<typeof setTimeout> | null;
   ready: Promise<void>;
   unsubscribe: (() => void) | null;
+  /** Version of the newest state of the table seen here. */
+  version: number;
 }
 
 const MAX_DELAY_MS = 10 * 60 * 1000;
@@ -46,6 +48,7 @@ export class RoomHub {
         timer: null,
         unsubscribe: null,
         ready: Promise.resolve(),
+        version: 0,
       };
       created.ready = this.service.store
         .subscribe(code, (message) => this.deliver(code, message))
@@ -65,8 +68,14 @@ export class RoomHub {
     return () => this.leave(code, listener);
   }
 
-  /** Tells the hub the latest known state of a table, so that it can set its timer. */
+  /**
+   * Tells the hub a state of a table, so that it can set its timer. States
+   * can arrive out of order; one that is older than what is known is ignored.
+   */
   observe(room: RoomDoc): void {
+    const entry = this.entries.get(room.code);
+    if (!entry || room.version < entry.version) return;
+    entry.version = room.version;
     this.schedule(room.code, this.service.nextWake(room));
   }
 
@@ -113,7 +122,9 @@ export class RoomHub {
     entry.timer = null;
     try {
       const room = await this.service.tick(code);
-      if (!room || !this.entries.has(code) || entry.timer) return;
+      if (!room || this.entries.get(code) !== entry || entry.timer) return;
+      if (room.version < entry.version) return;
+      entry.version = room.version;
       const next = this.service.nextWake(room);
       if (next !== null) this.schedule(code, Math.max(next, this.service.now() + MIN_RECHECK_MS));
     } catch (error) {

@@ -7,7 +7,12 @@ export interface Session {
 }
 
 const SESSIONS = 'amk.sessions';
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/**
+ * A seat is forgotten when it has not been used for this long. This only
+ * keeps the list short: whether a seat is still good is for the server to
+ * say, because a table lives for as long as anyone keeps playing at it.
+ */
+const MAX_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -26,13 +31,13 @@ function write(key: string, value: unknown): void {
   }
 }
 
-/** Sessions that are not older than a table can live. */
+/** The seats this browser holds, by table code. */
 export function allSessions(): Record<string, Session> {
   const all = read<Record<string, Session>>(SESSIONS, {});
   const now = Date.now();
   const fresh: Record<string, Session> = {};
   for (const [code, session] of Object.entries(all)) {
-    if (session && typeof session.token === 'string' && now - session.at < MAX_AGE_MS) {
+    if (session && typeof session.token === 'string' && now - session.at < MAX_IDLE_MS) {
       fresh[code] = session;
     }
   }
@@ -46,6 +51,14 @@ export function getSession(code: string): Session | null {
 export function saveSession(code: string, token: string, name: string): void {
   const all = allSessions();
   all[code] = { token, name, at: Date.now() };
+  write(SESSIONS, all);
+}
+
+/** Notes that a seat is in use, so that it is kept. */
+export function touchSession(code: string): void {
+  const all = allSessions();
+  if (!all[code]) return;
+  all[code] = { ...all[code], at: Date.now() };
   write(SESSIONS, all);
 }
 

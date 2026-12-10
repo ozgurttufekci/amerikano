@@ -171,6 +171,7 @@ export const en = {
   'auto.banner': 'The computer is playing for you.',
   'auto.takeOver': 'Take over',
   'conn.reconnecting': 'Connection lost. Reconnecting…',
+  'conn.slow': 'This is taking longer than it should.',
   'conn.connecting': 'Connecting…',
 
   'menu.title': 'Menu',
@@ -365,6 +366,8 @@ export const en = {
   'diag.store.memory': 'Memory (games are lost on restart)',
   'diag.store.volatile': 'Memory on a multi-instance host: games will not work reliably',
   'diag.storeMs': 'Storage round trip',
+  'diag.echo': 'Passing moves on',
+  'diag.echo.failed': 'Not working: players would not see each other play',
   'diag.region': 'Region',
   'diag.version': 'Version',
   'diag.clock': 'Clock difference',

@@ -46,7 +46,7 @@ export function Diag() {
   useEffect(() => {
     let live = true;
     const sent = Date.now();
-    health()
+    health(true)
       .then((result) => {
         if (!live) return;
         setServer(result);
@@ -108,6 +108,21 @@ export function Diag() {
               </dd>
               <dt>{t('diag.storeMs')}</dt>
               <dd>{server?.storeMs != null ? t('diag.ms', { n: server.storeMs }) : '…'}</dd>
+              <dt>{t('diag.echo')}</dt>
+              <dd
+                data-testid="diag-echo"
+                data-ok={
+                  server && server.echoMs !== undefined ? String(server.echoMs !== null) : undefined
+                }
+              >
+                {!server
+                  ? '…'
+                  : server.echoMs === undefined
+                    ? '–'
+                    : server.echoMs === null
+                      ? t('diag.echo.failed')
+                      : t('diag.ms', { n: server.echoMs })}
+              </dd>
               <dt>{t('diag.region')}</dt>
               <dd>{server ? (server.region ?? '–') : '…'}</dd>
               <dt>{t('diag.version')}</dt>

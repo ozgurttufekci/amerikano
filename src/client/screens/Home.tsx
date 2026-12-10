@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   CODE_LENGTH,
   MAX_NAME_LENGTH,
@@ -6,14 +6,14 @@ import {
   parseName,
   type HealthResponse,
 } from '../../protocol';
-import { createRoom, health, joinRoom } from '../api';
+import { ApiFault, createRoom, health, joinRoom, roomInfo } from '../api';
 import { Logo } from '../components/Logo';
 import { PrefsBar } from '../components/PrefsBar';
 import { useT } from '../i18n';
 import { useInstallPrompt, useOnline } from '../pwa';
 import { usePrefs } from '../prefs';
 import { navigate } from '../router';
-import { allSessions, saveSession } from '../sessions';
+import { allSessions, forgetSession, saveSession } from '../sessions';
 import { toast, toastError } from '../store';
 
 export function Home() {
@@ -26,14 +26,33 @@ export function Home() {
   const nameInput = useRef<HTMLInputElement>(null);
   const online = useOnline();
   const install = useInstallPrompt();
-  const tables = useMemo(
-    () =>
-      Object.entries(allSessions())
-        .sort((a, b) => b[1].at - a[1].at)
-        .slice(0, 3)
-        .map(([tableCode]) => tableCode),
-    [],
-  );
+  const [tables, setTables] = useState<string[]>([]);
+
+  // The tables this browser has a seat at, most recent first, once the
+  // server has confirmed that they still exist.
+  useEffect(() => {
+    let live = true;
+    const codes = Object.entries(allSessions())
+      .sort((a, b) => b[1].at - a[1].at)
+      .slice(0, 3)
+      .map(([tableCode]) => tableCode);
+    const check = async (tableCode: string): Promise<string | null> => {
+      try {
+        await roomInfo(tableCode);
+        return tableCode;
+      } catch (error) {
+        if (!(error instanceof ApiFault) || error.code !== 'not_found') return tableCode;
+        forgetSession(tableCode);
+        return null;
+      }
+    };
+    void Promise.all(codes.map(check)).then((kept) => {
+      if (live) setTables(kept.filter((tableCode) => tableCode !== null));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;

@@ -24,6 +24,10 @@ export interface StreamHandlers {
 const STALL_MS = 40_000;
 /** Coming back to the page after a silence this long, the connection is replaced at once. */
 const QUIET_MS = 17_000;
+/** The server has this long to answer a request for a stream. */
+const CONNECT_MS = 15_000;
+/** An attempt that began less than this long ago is not interrupted by another. */
+const JUST_NOW_MS = 1_500;
 /** A hidden tab keeps its stream this long, then lets go to save server time. */
 const HIDDEN_GRACE_MS = 60_000;
 const MAX_BACKOFF_MS = 10_000;
@@ -38,6 +42,8 @@ export function openStream(code: string, token: string, handlers: StreamHandlers
   let paused = false;
   let everOpen = false;
   let lastData = Date.now();
+  let attempting = false;
+  let startedAt = 0;
 
   const clearTimers = (): void => {
     if (retry) clearTimeout(retry);
@@ -46,10 +52,13 @@ export function openStream(code: string, token: string, handlers: StreamHandlers
     stall = null;
   };
 
-  const armStall = (): void => {
+  const armStall = (ms = STALL_MS): void => {
     if (stall) clearTimeout(stall);
-    stall = setTimeout(() => controller?.abort(), STALL_MS);
+    stall = setTimeout(() => controller?.abort(), ms);
   };
+
+  /** Waking up can announce itself twice (the page is visible, the network is back). */
+  const underWay = (): boolean => attempting && Date.now() - startedAt < JUST_NOW_MS;
 
   const schedule = (delay: number): void => {
     if (stopped || paused) return;
@@ -87,10 +96,13 @@ export function openStream(code: string, token: string, handlers: StreamHandlers
     controller?.abort();
     const mine = new AbortController();
     controller = mine;
+    attempting = true;
+    startedAt = Date.now();
     handlers.onStatus(everOpen ? 'reconnecting' : 'connecting');
 
     let planned = false;
     try {
+      armStall(CONNECT_MS);
       const response = await fetch(`/api/rooms/${code}/events`, {
         headers: { authorization: `Bearer ${token}`, accept: 'text/event-stream' },
         signal: mine.signal,
@@ -134,6 +146,8 @@ export function openStream(code: string, token: string, handlers: StreamHandlers
       }
     } catch {
       // Dropped, aborted or refused: fall through and try again.
+    } finally {
+      if (mine === controller) attempting = false;
     }
     if (stopped || paused || mine !== controller) return;
     if (stall) clearTimeout(stall);
@@ -163,7 +177,7 @@ export function openStream(code: string, token: string, handlers: StreamHandlers
     if (hiddenTimer) clearTimeout(hiddenTimer);
     hiddenTimer = null;
     // A phone that was asleep may hold a connection that died without a word.
-    if (paused || Date.now() - lastData > QUIET_MS) {
+    if (paused || (Date.now() - lastData > QUIET_MS && !underWay())) {
       paused = false;
       failures = 0;
       void run();
@@ -171,7 +185,7 @@ export function openStream(code: string, token: string, handlers: StreamHandlers
   };
 
   const onOnline = (): void => {
-    if (stopped || paused) return;
+    if (stopped || paused || underWay()) return;
     failures = 0;
     void run();
   };

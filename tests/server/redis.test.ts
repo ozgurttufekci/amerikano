@@ -1,8 +1,10 @@
 /**
- * The Redis store against a real Redis. Skipped unless REDIS_URL is set;
- * `npm run test:redis` starts one in Docker and runs this file.
+ * The Redis store against a real Redis. Apart from the first group, these
+ * are skipped unless REDIS_URL is set; `npm run test:redis` starts a Redis
+ * in Docker and runs this file.
  */
 
+import { createServer, connect as connectTo, type Server, type Socket } from 'node:net';
 import Redis from 'ioredis';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { RoomHub } from '../../src/server/hub';
@@ -14,11 +16,17 @@ const url = process.env.REDIS_URL ?? '';
 const stores: RedisStore[] = [];
 const admin = url ? new Redis(url) : null;
 
-function store(): RedisStore {
-  const created = new RedisStore(url);
+function store(
+  target = url,
+  options: ConstructorParameters<typeof RedisStore>[2] = {},
+): RedisStore {
+  const created = new RedisStore(target, () => {}, options);
   stores.push(created);
   return created;
 }
+
+const versions = (messages: RoomMessage[]): number[] =>
+  messages.flatMap((message) => (message.kind === 'update' ? [message.room.version] : []));
 
 function room(code: string, version = 1): RoomDoc {
   return {
@@ -36,6 +44,35 @@ function room(code: string, version = 1): RoomDoc {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** A port on this machine that nothing is listening on. */
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+  const { port } = probe.address() as { port: number };
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
+/** Forwards connections on `port` to the Redis under test, until closed. */
+async function relay(port: number): Promise<() => Promise<void>> {
+  const target = new URL(url);
+  const sockets = new Set<Socket>();
+  const server: Server = createServer((socket) => {
+    const upstream = connectTo(Number(target.port || 6379), target.hostname);
+    for (const end of [socket, upstream]) {
+      sockets.add(end);
+      end.on('error', () => {});
+      end.on('close', () => sockets.delete(end));
+    }
+    socket.pipe(upstream).pipe(socket);
+  });
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+  return async () => {
+    for (const socket of sockets) socket.destroy();
+    await new Promise((resolve) => server.close(resolve));
+  };
+}
+
 async function until(check: () => boolean | Promise<boolean>, timeoutMs = 3_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!(await check())) {
@@ -51,6 +88,16 @@ afterEach(async () => {
 
 afterAll(() => {
   admin?.disconnect();
+});
+
+describe('redis store without a server', () => {
+  it('fails to subscribe every time, rather than pretending after the first failure', async () => {
+    // Nothing listens on this port.
+    const s = store('redis://127.0.0.1:1');
+    await expect(s.subscribe('BCDF', () => {})).rejects.toThrow();
+    // The failed attempt must not leave the table looking subscribed.
+    await expect(s.subscribe('BCDF', () => {})).rejects.toThrow();
+  });
 });
 
 describe.skipIf(!url)('redis store', () => {
@@ -122,8 +169,7 @@ describe.skipIf(!url)('redis store', () => {
       name: 'Özgür "ç" 🎴 \\ \n',
       bot: false,
       tokenHash: 'x'.repeat(64),
-      conn: null,
-      connAt: 0,
+      conns: [{ id: 'c1', at: 5 }],
       goneAt: null,
       away: false,
       left: false,
@@ -138,11 +184,129 @@ describe.skipIf(!url)('redis store', () => {
     expect(seen[0]).toEqual({ kind: 'update', room: next, events: [] });
   });
 
-  it('removes a table', async () => {
+  it('removes a table only at the version it was asked to remove, and says so', async () => {
     const s = store();
+    const seen: RoomMessage[] = [];
+    await s.subscribe('BCDF', (message) => seen.push(message));
     await s.create(room('BCDF'));
-    await s.remove('BCDF');
+    await s.replace(room('BCDF', 2), 1, []);
+    // Someone changed the table after this writer read it.
+    expect(await s.remove('BCDF', 1)).toBe(false);
+    expect(await s.get('BCDF')).not.toBeNull();
+    expect(await s.remove('BCDF', 2)).toBe(true);
     expect(await s.get('BCDF')).toBeNull();
+    expect(await s.remove('BCDF', 2)).toBe(false);
+    await until(() => seen.length === 2);
+    expect(seen.map((message) => message.kind)).toEqual(['update', 'gone']);
+  });
+
+  it('sends a message through a channel and gets it back', async () => {
+    const s = store();
+    const ms = await s.echo();
+    expect(ms).toBeGreaterThanOrEqual(0);
+    expect(ms).toBeLessThan(2_000);
+    // The check leaves no subscription behind.
+    await until(async () => (await admin!.pubsub('CHANNELS', 'amk:echo:*')).length === 0);
+  });
+
+  it('subscribes once for several listeners and stops when the last one leaves', async () => {
+    const s = store();
+    const writer = store();
+    await writer.create(room('BCDF'));
+    const a: RoomMessage[] = [];
+    const b: RoomMessage[] = [];
+    const [stopA, stopB] = await Promise.all([
+      s.subscribe('BCDF', (message) => a.push(message)),
+      s.subscribe('BCDF', (message) => b.push(message)),
+    ]);
+    await writer.replace(room('BCDF', 2), 1, []);
+    await until(() => a.length === 1 && b.length === 1);
+
+    stopA();
+    stopA();
+    await writer.replace(room('BCDF', 3), 2, []);
+    await until(() => b.length === 2);
+    expect(versions(a)).toEqual([2]);
+
+    stopB();
+    await until(async () => (await admin!.pubsub('NUMSUB', 'amk:room:BCDF'))[1] === 0);
+    // Listening again after everyone left subscribes afresh.
+    const c: RoomMessage[] = [];
+    await s.subscribe('BCDF', (message) => c.push(message));
+    await writer.replace(room('BCDF', 4), 3, []);
+    await until(() => c.length === 1);
+    expect(versions(b)).toEqual([2, 3]);
+  });
+
+  it('subscribes afresh after an attempt that failed', async () => {
+    // Redis cannot be reached at first, then it can.
+    const port = await freePort();
+    const s = store(`redis://127.0.0.1:${port}`);
+    await expect(s.subscribe('BCDF', () => {})).rejects.toThrow();
+
+    const close = await relay(port);
+    try {
+      const seen: RoomMessage[] = [];
+      await s.subscribe('BCDF', (message) => seen.push(message));
+      const writer = store();
+      await writer.create(room('BCDF'));
+      await writer.replace(room('BCDF', 2), 1, []);
+      // The second attempt really subscribed: changes arrive.
+      await until(() => versions(seen).includes(2));
+    } finally {
+      await s.close();
+      await close();
+    }
+  });
+
+  it('catches up on what it missed while its listening connection was away', async () => {
+    const s = store();
+    const writer = store();
+    await writer.create(room('BCDF'));
+    const seen: RoomMessage[] = [];
+    await s.subscribe('BCDF', (message) => seen.push(message));
+
+    // The listening connection drops, and a change is made before it is back.
+    await admin!.call('CLIENT', 'KILL', 'TYPE', 'pubsub');
+    await writer.replace(room('BCDF', 2), 1, [{ t: 'reshuffle' }]);
+    await until(() => versions(seen).includes(2));
+
+    // It is listening again: later changes arrive as usual.
+    await writer.replace(room('BCDF', 3), 2, []);
+    await until(() => versions(seen).includes(3));
+  });
+
+  it('says that a table is gone if it was removed while the connection was away', async () => {
+    const s = store();
+    const writer = store();
+    await writer.create(room('BCDF'));
+    const seen: RoomMessage[] = [];
+    await s.subscribe('BCDF', (message) => seen.push(message));
+    await admin!.call('CLIENT', 'KILL', 'TYPE', 'pubsub');
+    await writer.remove('BCDF', 1);
+    await until(() => seen.some((message) => message.kind === 'gone'));
+  });
+
+  it('replaces a listening connection that has gone deaf', async () => {
+    const s = store(url, { echoTimeoutMs: 150 });
+    const writer = store();
+    await s.create(room('BCDF'));
+    const seen: RoomMessage[] = [];
+    await s.subscribe('BCDF', (message) => seen.push(message));
+    await s.replace(room('BCDF', 2), 1, []);
+    await until(() => versions(seen).includes(2));
+
+    // The connection stays open but stops hearing this table.
+    const listening = (s as unknown as { subscriber: Redis }).subscriber;
+    await listening.unsubscribe('amk:room:BCDF');
+    await s.replace(room('BCDF', 3), 2, []);
+    await wait(60);
+    expect(versions(seen)).not.toContain(3);
+
+    // The change it made itself never came back, so it starts over and catches up.
+    await until(() => versions(seen).includes(3));
+    await writer.replace(room('BCDF', 4), 3, []);
+    await until(() => versions(seen).includes(4));
   });
 });
 

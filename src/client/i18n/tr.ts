@@ -173,6 +173,7 @@ export const tr: Record<Key, string> = {
   'auto.banner': 'Senin yerine bilgisayar oynuyor.',
   'auto.takeOver': 'Devral',
   'conn.reconnecting': 'Bağlantı koptu. Yeniden bağlanılıyor…',
+  'conn.slow': 'Bu, olması gerekenden uzun sürüyor.',
   'conn.connecting': 'Bağlanılıyor…',
 
   'menu.title': 'Menü',
@@ -366,6 +367,8 @@ export const tr: Record<Key, string> = {
   'diag.store.memory': 'Bellek (oyunlar yeniden başlatmada kaybolur)',
   'diag.store.volatile': 'Çok örnekli sunucuda bellek: oyunlar güvenilir çalışmaz',
   'diag.storeMs': 'Depo gidiş-dönüş süresi',
+  'diag.echo': 'Hamlelerin iletimi',
+  'diag.echo.failed': 'Çalışmıyor: oyuncular birbirinin hamlelerini göremez',
   'diag.region': 'Bölge',
   'diag.version': 'Sürüm',
   'diag.clock': 'Saat farkı',

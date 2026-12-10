@@ -633,11 +633,11 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
                 key={item.id}
                 meld={item}
                 target={moves.targets.get(item.id)}
-                label={
+                label={`${
                   item.owner === you
                     ? t('table.yourMeld')
                     : t('table.meldOf', { name: nameOf(item.owner) })
-                }
+                }: ${item.cards.map(cardText).join(' ')}`}
                 busy={busy}
                 onTap={tapMeld}
               />

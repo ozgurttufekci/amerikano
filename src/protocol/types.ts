@@ -118,6 +118,12 @@ export interface HealthResponse {
   region: string | null;
   commit: string | null;
   storeMs: number | null;
+  /**
+   * Only with `?deep=1`: how long a message took to travel through the
+   * store's channel and back, or null if it did not arrive. Updates reach
+   * the players this way.
+   */
+  echoMs?: number | null;
 }
 
 /** A short-lived effect shown at a seat; not part of the table state. */

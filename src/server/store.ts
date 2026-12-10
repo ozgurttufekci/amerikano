@@ -12,10 +12,13 @@ export interface SeatDoc {
   bot: boolean;
   /** SHA-256 of the seat's secret token; empty for bots and for players who left. */
   tokenHash: string;
-  /** Id of the open event stream for this seat, if any. */
-  conn: string | null;
-  connAt: number;
-  /** When the last stream closed without a new one taking over. */
+  /**
+   * The event streams that are open for this seat, and when each was opened.
+   * A player can have several: two tabs, or a new stream that takes over
+   * from an old one.
+   */
+  conns: { id: string; at: number }[];
+  /** When the last stream closed without another one being open. */
   goneAt: number | null;
   away: boolean;
   left: boolean;
@@ -48,11 +51,18 @@ export interface RoomStore {
   create(room: RoomDoc): Promise<boolean>;
   /** Replaces a table if its stored version is still `expectedVersion`, and tells listeners. */
   replace(room: RoomDoc, expectedVersion: number, events: GameEvent[]): Promise<boolean>;
-  remove(code: string): Promise<void>;
+  /** Deletes a table if its stored version is still `expectedVersion`, and tells listeners. */
+  remove(code: string, expectedVersion: number): Promise<boolean>;
   publish(code: string, message: RoomMessage): Promise<void>;
   subscribe(code: string, listener: RoomListener): Promise<() => void>;
   /** Round-trip time to the store in milliseconds. */
   ping(): Promise<number>;
+  /**
+   * Sends a message through a channel and waits for it to come back: the
+   * path every update takes to reach the players. Returns the time it took
+   * in milliseconds; rejects if the message does not arrive.
+   */
+  echo(timeoutMs?: number): Promise<number>;
   close(): Promise<void>;
 }
 
@@ -123,8 +133,12 @@ export class MemoryStore implements RoomStore {
     return true;
   }
 
-  async remove(code: string): Promise<void> {
+  async remove(code: string, expectedVersion: number): Promise<boolean> {
+    const entry = this.live(code);
+    if (!entry || entry.version !== expectedVersion) return false;
     this.rooms.delete(code);
+    this.emit(code, { kind: 'gone' });
+    return true;
   }
 
   async publish(code: string, message: RoomMessage): Promise<void> {
@@ -145,6 +159,10 @@ export class MemoryStore implements RoomStore {
   }
 
   async ping(): Promise<number> {
+    return 0;
+  }
+
+  async echo(): Promise<number> {
     return 0;
   }
 

@@ -54,8 +54,9 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. Add computer players in the lobby, or open the table link in a
-second browser window to play against yourself. In development games are kept in memory.
+Open <http://localhost:5173>. Add computer players in the lobby. To take a second seat yourself,
+open the table link in a private window or in another browser: a browser remembers its seat, so
+a second normal window shows the same seat again. In development games are kept in memory.
 
 To run the production build instead:
 

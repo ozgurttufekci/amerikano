@@ -9,6 +9,7 @@
 
 import { build } from 'esbuild';
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { routes } from './vercel-routes.mjs';
 
 // Bundled CommonJS dependencies still call require() for Node built-ins.
 const banner = {
@@ -55,33 +56,6 @@ await writeFile(
   ),
 );
 
-await writeFile(
-  `${out}/config.json`,
-  JSON.stringify(
-    {
-      version: 3,
-      routes: [
-        {
-          src: '^/assets/(.*)$',
-          headers: { 'cache-control': 'public, max-age=31536000, immutable' },
-          continue: true,
-        },
-        {
-          src: '^/(sw\\.js|manifest\\.webmanifest)$',
-          headers: { 'cache-control': 'no-cache' },
-          continue: true,
-        },
-        { handle: 'filesystem' },
-        // A file that is gone (an old build's asset) is a 404, not the app shell.
-        { src: '^/(assets|icons)/', status: 404 },
-        { src: '^/api(/.*)?$', dest: '/api' },
-        // Everything else is a client-side route.
-        { src: '^/(.*)$', dest: '/index.html' },
-      ],
-    },
-    null,
-    2,
-  ),
-);
+await writeFile(`${out}/config.json`, JSON.stringify({ version: 3, routes }, null, 2));
 
 console.log('Built dist-server/server.mjs and .vercel/output');

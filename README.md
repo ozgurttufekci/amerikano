@@ -104,6 +104,9 @@ tests, e2e     Unit and integration tests; browser tests.
   limit and the browser reconnects at once. Tables live in Redis, every change is a
   version-checked write, and the automatic steps (timers, computer players) are run by
   whichever instance has a player connected, so several instances can serve one table.
+- **It expects connections to fail.** A server that loses its listening connection to Redis
+  reads its tables again when it is back. A browser whose table has stopped moving although
+  the server owes a move opens a fresh connection, which makes the server catch up.
 
 ## Deploy to Vercel
 
@@ -113,7 +116,8 @@ tests, e2e     Unit and integration tests; browser tests.
    enough) and connect it to the project for Production and Preview. This sets `REDIS_URL`.
 3. Redeploy, so that the function picks up the database.
 4. Open `/diag` on the deployment, on the phone and network you play on. It shows whether the
-   server is using Redis and whether live updates arrive as they are sent.
+   server is using Redis, whether a message gets through Redis and back (the way every move
+   reaches the other players), and whether live updates arrive as they are sent.
 
 Without a database the game still starts, but tables are kept in the memory of one function
 instance and can vanish at any moment; the start page says so.
@@ -135,11 +139,12 @@ The remaining `AMK_` variables in `src/server/context.ts` speed the game up for 
 - `tests/engine`: the rules, including whole games played by computer players and randomly
   generated moves that must never break the game's invariants.
 - `tests/server`: tables, the API and the event stream, and the Redis store with two server
-  instances sharing one database.
+  instances sharing one database, including what happens when its connections drop.
 - `tests/client`: which moves the table offers for a selection of cards.
 - `e2e`: a robot plays rounds and a whole game through the real interface, at desktop and
   phone size, and covers joining, reloading, losing the connection, leaving and handing a
-  seat to the computer.
+  seat to the computer. The test servers cut their event streams every few seconds, so every
+  test also covers reconnecting.
 
 ## Changing the rules
 

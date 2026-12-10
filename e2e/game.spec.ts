@@ -10,7 +10,8 @@ import {
   startGame,
   test,
 } from './helpers';
-import { steadyUrl } from '../playwright.config';
+import { seededUrl, steadyUrl } from '../playwright.config';
+import { finishDiscards } from '../src/client/game/moves';
 
 test('two people and a computer player play a round together', async ({ browser }) => {
   const hostContext = await browser.newContext();
@@ -391,4 +392,45 @@ test('a table that seems stuck gets a fresh connection', async ({ page }) => {
   expect(now.game!.hand).toEqual(before.game!.hand);
   await perform(page, now, { type: 'draw' });
   await expect(page.getByTestId('hand').locator('[data-card]')).toHaveCount(14);
+});
+
+test('the last round shows when the hand can be finished, and finishes it', async ({ page }) => {
+  test.skip(!seededUrl, 'needs the server with a fixed deal');
+  await page.goto(`${seededUrl}/`);
+  await page.getByTestId('name').fill('Finisher');
+  await page.getByTestId('create').click();
+  await addBots(page, 1);
+  await startGame(page, 13);
+  await expect(page.getByTestId('contract')).toHaveText('Finish from hand');
+  await expect(page.getByTestId('contract').locator('.done')).toHaveCount(0);
+
+  // Play until the whole hand fits into sets and runs with one card to spare.
+  const ready = await robot(page, (s) => {
+    const game = s.game!;
+    const mine = game.turn === s.you && game.phase === 'play';
+    return game.status !== 'playing' || (mine && finishDiscards(game.hand).length > 0);
+  });
+  expect(ready.game!.status).toBe('playing');
+  const options = finishDiscards(ready.game!.hand);
+
+  // The table says so before any card is selected.
+  await expect(page.getByTestId('status')).toContainText('You can finish');
+  await expect(page.getByTestId('contract').locator('.done')).toHaveCount(1);
+  const finish = page.getByTestId('act-finish');
+  await expect(finish).toHaveAttribute('aria-disabled', 'false');
+
+  // The first tap picks the card to discard; the second lays the hand down.
+  await finish.click();
+  const picked = page.getByTestId('hand').locator('.slot.sel');
+  await expect(picked).toHaveCount(1);
+  expect(options).toContain(await picked.getAttribute('data-card'));
+  await finish.click();
+
+  await expect(page.getByTestId('game-over')).toBeVisible();
+  await expect(page.getByTestId('winner')).toHaveText('You win!');
+  const end = (await snap(page))!;
+  expect(end.game!.last).toMatchObject({ winner: end.you });
+  expect(end.game!.totals[end.you]).toBe(0);
+  // Nothing was laid down before the finish, so every meld on the table is the winner's.
+  expect(end.game!.melds.every((meld) => meld.owner === end.you)).toBe(true);
 });

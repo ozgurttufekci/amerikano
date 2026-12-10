@@ -116,6 +116,24 @@ export function openingHint(
   return contractProgress(hand, contractFor(round));
 }
 
+/**
+ * The cards that could be the last discard of a finish from hand: without
+ * any one of them the rest of the hand splits into sets and runs. Jokers
+ * come first, because going out on a joker doubles what the others score.
+ * Copies of the same card are listed once.
+ */
+export function finishDiscards(hand: readonly CardId[]): CardId[] {
+  const out: CardId[] = [];
+  const tried = new Set<string>();
+  for (const discard of hand) {
+    const face = isJoker(discard) ? 'X' : discard.slice(0, 2);
+    if (tried.has(face)) continue;
+    tried.add(face);
+    if (solveFinish(hand.filter((id) => id !== discard))) out.push(discard);
+  }
+  return out.sort((a, b) => Number(isJoker(b)) - Number(isJoker(a)));
+}
+
 /** What the card at `index` of a meld is, or stands for if it is a joker. */
 export function cellOf(spec: MeldSpec, index: number): { rank: number; suit: Suit | null } {
   const real = spec.cards.find((id) => !isJoker(id));

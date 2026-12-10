@@ -129,6 +129,7 @@ export const tr: Record<Key, string> = {
   'status.opened': 'Per indir, masadaki perlere kart işle ya da bir kart at.',
   'status.openedNow': 'Elini açtın. Sıranı bitirmek için bir kart at.',
   'status.finish': 'Bütün elinle tek seferde bitir ya da bir kart at.',
+  'status.finish.ready': 'Bitirebilirsin! Son kartı seçtirmek için Bitir’e dokun ya da kendin seç.',
   'status.other': '{name} oynuyor…',
   'status.selected.layoff': 'Kartlarını eklemek için parlayan pere dokun.',
   'status.selected.swap': 'Jokeri almak için parlayan pere dokun.',
@@ -326,7 +327,7 @@ export const tr: Record<Key, string> = {
   'rules.after.keep': 'Atmak için elinde her zaman bir kart kalmalıdır.',
   'rules.steal.title': 'Atılan kartı çalma',
   'rules.steal.body':
-    'Üç ya da daha fazla oyuncuyla oynarken atılan kart çalınabilir. İlk söz, sırası gelen oyuncunundur. O, kartı almayıp desteden çekerse, kartı atan dışındaki herhangi bir oyuncu kartı çalabilir: kartı, desteden bir ceza kartıyla birlikte alır; oyun sırası değişmez. Birden fazla oyuncu isterse kart, sırası en yakın olana gider.',
+    'Üç ya da daha fazla oyuncuyla oynarken atılan kart çalınabilir. İlk söz, sırası gelen oyuncunundur. O, kartı almayıp desteden çekerse, kartı atan dışındaki herhangi bir oyuncu kartı çalabilir: kartı, desteden bir ceza kartıyla birlikte alır; oyun sırası değişmez. Birden fazla oyuncu isterse kart, sırası en yakın olana gider. Elin başında açılan kart da aynı şekilde çalınabilir.',
   'rules.steal.online':
     'Çalabileceğin bir kart atıldığında önüne Çal ya da Pas seçeneği gelir. Kartın kime gideceği, sırası gelen oyuncu desteden çektikten birkaç saniye sonra, herkes cevap verdiyse hemen belli olur.',
   'rules.out.title': 'Eli bitirme',

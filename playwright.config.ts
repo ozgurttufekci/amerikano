@@ -5,10 +5,12 @@ import { defineConfig, devices } from '@playwright/test';
  * served by the standalone server with fast computer players and short
  * pauses. Set E2E_BASE_URL to test a server that is already running.
  *
- * Two servers are started. The main one cuts its event streams every few
+ * Three servers are started. The main one cuts its event streams every few
  * seconds, so that every test also exercises the reconnection that happens
  * every 270 s in production. The second keeps its streams open, for the
- * tests that need a connection to stay as it is (see `steadyUrl`).
+ * tests that need a connection to stay as it is (`steadyUrl`). The third
+ * deals the same cards in every game, for the tests that need a particular
+ * hand (`seededUrl`).
  */
 
 const port = Number(process.env.E2E_PORT ?? 4173);
@@ -24,6 +26,14 @@ const quick = {
 
 /** The server whose event streams are not cut short; null when testing an external server. */
 export const steadyUrl = external ? null : `http://127.0.0.1:${port + 1}`;
+
+/**
+ * The server with a fixed deal; null when testing an external server. With
+ * this seed, the host of a two-player game that starts at round 13 is the
+ * first who can finish from hand.
+ */
+export const seededUrl = external ? null : `http://127.0.0.1:${port + 2}`;
+const SEED = '1';
 
 export default defineConfig({
   testDir: 'e2e',
@@ -55,6 +65,12 @@ export default defineConfig({
           url: `http://127.0.0.1:${port + 1}/api/health`,
           reuseExistingServer: !process.env.CI,
           env: { ...quick, PORT: String(port + 1) },
+        },
+        {
+          command: 'node dist-server/server.mjs',
+          url: `http://127.0.0.1:${port + 2}/api/health`,
+          reuseExistingServer: !process.env.CI,
+          env: { ...quick, PORT: String(port + 2), AMK_SEED: SEED },
         },
       ],
 });

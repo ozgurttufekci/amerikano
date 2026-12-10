@@ -24,6 +24,34 @@ export function Modal({ title, children, onClose, footer, wide = false, testId }
     return () => previous?.focus?.();
   }, []);
 
+  // Tab moves between the controls of the dialog and does not leave it.
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const onTab = (event: KeyboardEvent): void => {
+      if (event.key !== 'Tab') return;
+      const items = el.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled])',
+      );
+      if (items.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === el)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    el.addEventListener('keydown', onTab);
+    return () => el.removeEventListener('keydown', onTab);
+  }, []);
+
   useEffect(() => {
     if (!onClose) return;
     const onKey = (event: KeyboardEvent): void => {

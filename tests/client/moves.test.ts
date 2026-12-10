@@ -14,7 +14,7 @@ import {
   keepOrder,
   sortHand,
 } from '../../src/client/game/handOrder';
-import { cellOf, movesFor, openingHint } from '../../src/client/game/moves';
+import { cellOf, finishDiscards, movesFor, openingHint } from '../../src/client/game/moves';
 
 /** A view for seat 0 with the given hand, at the given point of the game. */
 function view(
@@ -196,6 +196,33 @@ describe('openingHint', () => {
   it('is absent once opened and in the last round', () => {
     expect(openingHint(['7H0'], 1, true)).toBeNull();
     expect(openingHint(['7H0'], 13, false)).toBeNull();
+  });
+});
+
+describe('finishDiscards', () => {
+  it('lists the cards whose discard leaves a hand of sets and runs', () => {
+    // Two melds and one loose card: only the loose card can go.
+    expect(finishDiscards(['4C0', '5C0', '6C0', '9H0', '9S0', '9D0', 'KD0'])).toEqual(['KD0']);
+    // A run of four: either end can go, the middle cannot.
+    expect(finishDiscards(['4C0', '5C0', '6C0', '7C0', '9H0', '9S0', '9D0']).sort()).toEqual([
+      '4C0',
+      '7C0',
+    ]);
+    expect(finishDiscards(['4C0', '5C0', '8C0', '9H0', '9S0', '9D0', 'KD0'])).toEqual([]);
+  });
+
+  it('lists copies of a card once', () => {
+    // One of the two kings of diamonds has to go; the joker is needed.
+    const hand = ['4C0', '5C0', '6C0', 'KH0', 'KS0', 'KD0', 'KD1', 'X0'];
+    expect(finishDiscards(hand)).toEqual(['KD0']);
+  });
+
+  it('puts a joker first', () => {
+    // Everything fits with a card to spare, so any card can go, the joker included.
+    const hand = ['4C0', '5C0', '6C0', 'KH0', 'KS0', 'KD0', 'KC0', 'X0'];
+    const options = finishDiscards(hand);
+    expect(options[0]).toBe('X0');
+    expect([...options].sort()).toEqual([...hand].sort());
   });
 });
 

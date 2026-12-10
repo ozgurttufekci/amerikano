@@ -127,6 +127,7 @@ export const en = {
   'status.opened': 'Lay down melds, add to melds on the table, or discard.',
   'status.openedNow': 'You opened. Discard a card to end your turn.',
   'status.finish': 'Finish with your whole hand at once, or discard.',
+  'status.finish.ready': 'You can finish! Tap Finish to pick the last card, or choose it yourself.',
   'status.other': "{name}'s turn",
   'status.selected.layoff': 'Tap a glowing meld to add your cards to it.',
   'status.selected.swap': 'Tap the glowing meld to swap for its joker.',
@@ -324,7 +325,7 @@ export const en = {
   'rules.after.keep': 'You always have to keep one card to discard.',
   'rules.steal.title': 'Stealing the discard',
   'rules.steal.body':
-    'With three or more players a discarded card can be stolen. The player whose turn it is has first choice. If they draw from the stock instead, any other player except the one who discarded it may steal the card: they take it together with one penalty card from the stock, and play does not otherwise change. If several players want it, the one whose turn comes soonest gets it.',
+    'With three or more players a discarded card can be stolen. The player whose turn it is has first choice. If they draw from the stock instead, any other player except the one who discarded it may steal the card: they take it together with one penalty card from the stock, and play does not otherwise change. If several players want it, the one whose turn comes soonest gets it. The card turned face up at the start of a round can be stolen in the same way.',
   'rules.steal.online':
     'When a card you may steal is discarded, you get a Steal or Pass prompt. Stealing is settled a few seconds after the player to move has drawn from the stock, or at once when everybody has answered.',
   'rules.out.title': 'Going out',

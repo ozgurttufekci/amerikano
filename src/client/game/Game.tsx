@@ -24,7 +24,7 @@ import { cardName, cardText, contractText, countCards, requirementText } from '.
 import { Hand } from './Hand';
 import { arrange } from './handOrder';
 import { useCardMotion } from './motion';
-import { movesFor, openingHint, type Target } from './moves';
+import { finishDiscards, movesFor, openingHint, type Target } from './moves';
 import { Seat, SeatReactions } from './Seat';
 import { ChoiceDialog, GameOver, MenuSheet, RoundSummary, ScoreSheet, type Choice } from './Sheets';
 import { secondsLeft, useNow, useSettled, useTabTitle, useWakeLock } from './useNow';
@@ -202,6 +202,9 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
     () => (live ? openingHint(myCards, game.roundNo, me.opened) : null),
     [live, myCards, game.roundNo, me.opened],
   );
+  // In the last round: the cards whose discard would finish the hand.
+  const mayFinish = moves.mayFinish;
+  const lastCards = useMemo(() => (mayFinish ? finishDiscards(myCards) : []), [mayFinish, myCards]);
 
   useEffect(() => {
     setPicked([]);
@@ -275,7 +278,8 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
   };
 
   const finish = (): void => {
-    if (selected.length !== 1) toast(t('hint.finish'));
+    if (selected.length === 0 && lastCards.length > 0) setPicked([lastCards[0]]);
+    else if (selected.length !== 1) toast(t('hint.finish'));
     else if (moves.stealPending) toast(t('error.steal_pending'));
     else if (!moves.finish) toast(t('hint.finish.no'));
     else void act({ type: 'finish', melds: moves.finish, discard: selected[0] });
@@ -334,8 +338,9 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
         : t('status.yourDraw.stockOnly');
     } else if (targetCount > 0) {
       status = t(swapOnly ? 'status.selected.swap' : 'status.selected.layoff');
-    } else if (moves.mayFinish) status = t('status.finish');
-    else if (game.openedThisTurn) status = t('status.openedNow');
+    } else if (moves.mayFinish) {
+      status = t(lastCards.length > 0 ? 'status.finish.ready' : 'status.finish');
+    } else if (game.openedThisTurn) status = t('status.openedNow');
     else if (moves.mayOpen) {
       status = hint?.complete ? t('status.unopened.ready') : t('status.unopened', { contract });
     } else status = t('status.opened');
@@ -343,7 +348,7 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
 
   const openReady = moves.openings.length > 0 || (selected.length === 0 && !!hint?.complete);
   const meldReady = moves.melds.length > 0;
-  const finishReady = moves.finish !== null;
+  const finishReady = moves.finish !== null || (selected.length === 0 && lastCards.length > 0);
   const discardReady = moves.discard !== null;
   const stealSettleAt = moves.stealPending ? (game.steal?.settleAt ?? null) : null;
 
@@ -507,16 +512,20 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
         <div className="bar-round">
           <span className="eyebrow">{t('round.of', { n: game.roundNo })}</span>
           <span className="contract" data-testid="contract">
-            {isFinishRound(game.roundNo)
-              ? t('contract.finish')
-              : requirements.map((req, index) => (
-                  <span
-                    key={index}
-                    className={`req ${me.opened || hint?.melds[index] ? 'done' : ''}`}
-                  >
-                    {requirementText(req, t)}
-                  </span>
-                ))}
+            {isFinishRound(game.roundNo) ? (
+              <span className={`req ${lastCards.length > 0 ? 'done' : ''}`}>
+                {t('contract.finish')}
+              </span>
+            ) : (
+              requirements.map((req, index) => (
+                <span
+                  key={index}
+                  className={`req ${me.opened || hint?.melds[index] ? 'done' : ''}`}
+                >
+                  {requirementText(req, t)}
+                </span>
+              ))
+            )}
           </span>
         </div>
         <div className="bar-tools">

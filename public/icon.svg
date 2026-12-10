@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="felt" cx="50%" cy="38%" r="78%">
+      <stop offset="0" stop-color="#2f9460"/>
+      <stop offset=".55" stop-color="#1f7148"/>
+      <stop offset="1" stop-color="#0e452a"/>
+    </radialGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffef8"/>
+      <stop offset="1" stop-color="#ece4cc"/>
+    </linearGradient>
+    <pattern id="back" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="16" height="16" fill="#8f1d21"/>
+      <rect width="8" height="16" fill="#b3262b"/>
+    </pattern>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#000" flood-opacity=".45"/>
+    </filter>
+  </defs>
+  <rect id="bg" width="512" height="512" rx="112" fill="url(#felt)"/>
+  <rect id="ring" x="15" y="15" width="482" height="482" rx="98" fill="none" stroke="#f0cf7a" stroke-opacity=".6" stroke-width="7"/>
+  <g filter="url(#shadow)">
+    <g transform="rotate(-15 222 286)">
+      <rect x="140" y="150" width="164" height="232" rx="17" fill="#fbf6e6"/>
+      <rect x="151" y="161" width="142" height="210" rx="9" fill="url(#back)"/>
+    </g>
+    <g transform="rotate(11 300 286)">
+      <rect x="212" y="138" width="170" height="240" rx="17" fill="url(#face)"/>
+      <path fill="#c21a26" d="M254 160l26 62h-13l-5-13h-17l-5 13h-13zm0 23l-5 16h10z"/>
+      <path fill="#c21a26" d="M297 348c-33-29-49-48-49-67 0-15 12-25 25-25 11 0 20 7 24 16 4-9 13-16 24-16 13 0 25 10 25 25 0 19-16 38-49 67z"/>
+    </g>
+  </g>
+</svg>

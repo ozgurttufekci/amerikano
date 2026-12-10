@@ -1,0 +1,138 @@
+/*
+ * Playing cards. A card is sized by --cw (its width); everything inside is
+ * in em, so a card looks the same at any size.
+ */
+
+.card {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--cw, 56px);
+  height: calc(var(--cw, 56px) * 1.42);
+  border-radius: 0.26em;
+  background: linear-gradient(160deg, #fffef8, #f1ebd8);
+  box-shadow:
+    0 0.06em 0.16em rgba(0, 0, 0, 0.5),
+    inset 0 0 0 0.03em rgba(0, 0, 0, 0.3);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: calc(var(--cw, 56px) / 2.6);
+  font-weight: 700;
+  line-height: 1;
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.card.red {
+  color: var(--red);
+}
+
+.card.joker {
+  color: var(--joker);
+}
+
+.card .rank {
+  position: absolute;
+  top: 0.1em;
+  left: 0.18em;
+  letter-spacing: -0.06em;
+}
+
+.card .pip {
+  position: absolute;
+  top: 1.1em;
+  left: 0.2em;
+  width: 0.66em;
+  height: 0.66em;
+}
+
+.card .big {
+  position: absolute;
+  right: 0.14em;
+  bottom: 0.14em;
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.card svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.card.joker .star {
+  position: absolute;
+  top: 0.14em;
+  left: 0.14em;
+  width: 0.72em;
+  height: 0.72em;
+}
+
+.card.joker .big {
+  right: 50%;
+  bottom: 1.05em;
+  width: 1.5em;
+  height: 1.5em;
+  transform: translateX(50%);
+}
+
+.card.joker .word {
+  position: absolute;
+  right: 0;
+  bottom: 0.5em;
+  left: 0;
+  font-size: 0.4em;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+/* What a joker on the table stands for, where the suit of a card would be. */
+.card .stands {
+  position: absolute;
+  /* In this element's own, smaller em: just under the star. */
+  top: 1.72em;
+  left: 0.28em;
+  display: flex;
+  align-items: center;
+  gap: 0.06em;
+  font-size: 0.56em;
+  letter-spacing: -0.05em;
+}
+
+.card .stands svg {
+  width: 0.82em;
+  height: 0.82em;
+}
+
+.card .stands.red {
+  color: var(--red);
+}
+
+.card .stands.black {
+  color: var(--ink);
+}
+
+.card.back {
+  background: repeating-linear-gradient(45deg, #8f1d21 0 0.13em, #b3262b 0.13em 0.26em);
+  box-shadow:
+    0 0.06em 0.16em rgba(0, 0, 0, 0.5),
+    inset 0 0 0 0.1em #fbf6e6,
+    inset 0 0 0 0.14em #8f1d21;
+}
+
+.card.back.stacked {
+  box-shadow:
+    0.07em 0.07em 0 #5d1114,
+    0.14em 0.14em 0 #4a0d10,
+    0 0.1em 0.3em rgba(0, 0, 0, 0.5),
+    inset 0 0 0 0.1em #fbf6e6,
+    inset 0 0 0 0.14em #8f1d21;
+}
+
+.card.empty {
+  border: 0.06em dashed rgba(253, 248, 232, 0.4);
+  background: rgba(0, 0, 0, 0.14);
+  box-shadow: none;
+}

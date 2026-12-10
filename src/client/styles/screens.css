@@ -1,0 +1,239 @@
+/* Home, lobby, rules and the connection check. */
+
+.prefs-bar {
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.segmented button {
+  min-width: 42px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cream-dim);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.segmented button.on {
+  background: var(--gold);
+  color: var(--wood-lo);
+}
+
+.logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0 4px;
+  text-align: center;
+}
+
+.logo h1 {
+  font-family: var(--serif);
+  font-size: clamp(2.4rem, 11vw, 3.4rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.logo-fan {
+  --cw: 58px;
+  display: flex;
+  height: calc(var(--cw) * 1.62);
+  margin-bottom: 4px;
+  padding-top: 8px;
+}
+
+.logo-fan .card {
+  margin: 0 -9px;
+  transform-origin: 50% 120%;
+}
+
+.logo-fan .card:nth-child(1) {
+  transform: rotate(-14deg);
+}
+
+.logo-fan .card:nth-child(2) {
+  z-index: 1;
+  transform: translateY(-5px);
+}
+
+.logo-fan .card:nth-child(3) {
+  transform: rotate(14deg);
+}
+
+.code-display {
+  font-family: var(--serif);
+  font-size: clamp(2.6rem, 14vw, 3.6rem);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  line-height: 1.1;
+  /* Letter spacing adds space after the last letter; this recentres the word. */
+  padding-left: 0.22em;
+  color: var(--gold);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: 50%;
+  color: var(--wood-lo);
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.seat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 6px 8px 6px 8px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.seat-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge svg {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+}
+
+.icon-btn.small {
+  width: 34px;
+  height: 34px;
+}
+
+.icon-btn.small svg {
+  width: 16px;
+  height: 16px;
+}
+
+.btn svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+
+/* ----------------------------------------------------------------- rules */
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.rules section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rules h3 {
+  color: var(--gold);
+  font-family: var(--serif);
+  font-size: 1.1rem;
+}
+
+.rules ol,
+.rules ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.rules-contracts {
+  columns: 2;
+  column-gap: 28px;
+  display: block !important;
+}
+
+.rules-contracts li {
+  break-inside: avoid;
+  padding: 2px 0;
+}
+
+@media (max-width: 480px) {
+  .rules-contracts {
+    columns: 1;
+  }
+}
+
+.rules-example {
+  --cw: 40px;
+  display: flex;
+  gap: 5px;
+  padding: 2px 0 6px;
+}
+
+/* ------------------------------------------------------------- the check */
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.facts dt {
+  color: var(--cream-dim);
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.facts dd[data-ok='false'] {
+  color: var(--danger);
+}
+
+[data-testid='diag-stream'][data-state='ok'] {
+  color: var(--mint);
+}
+
+[data-testid='diag-stream'][data-state='buffered'],
+[data-testid='diag-stream'][data-state='failed'] {
+  color: var(--danger);
+}

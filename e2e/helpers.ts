@@ -70,6 +70,15 @@ export async function startGame(page: Page, startingRound = 1): Promise<void> {
   await expect(page.getByTestId('table')).toBeVisible();
 }
 
+/** Waits until the cards in the hand have stopped moving. */
+export async function atRest(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[data-hand] .slot')].every(
+      (slot) => slot.getAnimations().length === 0,
+    ),
+  );
+}
+
 /** Waits until the page shows a newer snapshot and no command is on its way. */
 export async function changed(page: Page, version: number, timeout = 60_000): Promise<void> {
   await page.waitForFunction(

@@ -99,6 +99,7 @@ export const en = {
   'round.of': 'Round {n} of 13',
 
   // ---------------------------------------------------------------- table
+  'table.yourTurn': 'Your turn',
   'table.menu': 'Menu',
   'table.scores': 'Scores',
   'table.stock': 'Stock',

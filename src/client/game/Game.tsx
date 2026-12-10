@@ -27,7 +27,7 @@ import { useCardMotion } from './motion';
 import { movesFor, openingHint, type Target } from './moves';
 import { Seat, SeatReactions } from './Seat';
 import { ChoiceDialog, GameOver, MenuSheet, RoundSummary, ScoreSheet, type Choice } from './Sheets';
-import { secondsLeft, useNow, useSettled } from './useNow';
+import { secondsLeft, useNow, useSettled, useTabTitle, useWakeLock } from './useNow';
 
 interface SavedOrder {
   code: string;
@@ -486,6 +486,9 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
   }
 
   const reconnecting = useSettled(conn === 'reconnecting', 1500);
+  useWakeLock(live);
+  // For a player who is looking at another tab while the others play.
+  useTabTitle(live && moves.myTurn && !me.auto ? `● ${t('table.yourTurn')} · Amerikano` : '');
   const requirements = contractFor(game.roundNo);
 
   return (
@@ -580,20 +583,18 @@ function Table({ snapshot, game }: { snapshot: Snapshot; game: PlayerView }) {
               </span>
               <span className="pile-count">{game.stockCount}</span>
             </button>
-            <span className="pile-label">
-              {t('table.stock')}
-              {game.reshuffles > 0 ? (
-                <button
-                  type="button"
-                  className="badge warn last-stock"
-                  onClick={() => toast(t('table.lastStock'))}
-                  aria-label={t('table.lastStock')}
-                  data-testid="last-stock"
-                >
-                  !
-                </button>
-              ) : null}
-            </span>
+            <span className="pile-label">{t('table.stock')}</span>
+            {game.reshuffles > 0 ? (
+              <button
+                type="button"
+                className="last-stock"
+                onClick={() => toast(t('table.lastStock'))}
+                aria-label={t('table.lastStock')}
+                data-testid="last-stock"
+              >
+                !
+              </button>
+            ) : null}
           </div>
           <div className="pile">
             <button

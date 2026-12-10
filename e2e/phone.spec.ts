@@ -1,4 +1,4 @@
-import { addBots, createTable, expect, robot, startGame, test } from './helpers';
+import { addBots, atRest, createTable, expect, robot, startGame, test } from './helpers';
 
 test('a round can be played on a phone', async ({ page }) => {
   test.setTimeout(240_000);
@@ -15,6 +15,7 @@ test('a round can be played on a phone', async ({ page }) => {
   await expect(hand.locator('.hand-row')).toHaveCount(2);
 
   // Every card shows enough of itself to be tapped.
+  await atRest(page);
   const strips = await hand.locator('[data-card]').evaluateAll((cards) =>
     cards.map((card, index) => {
       const box = card.getBoundingClientRect();

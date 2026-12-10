@@ -72,6 +72,8 @@ await writeFile(
           continue: true,
         },
         { handle: 'filesystem' },
+        // A file that is gone (an old build's asset) is a 404, not the app shell.
+        { src: '^/(assets|icons)/', status: 404 },
         { src: '^/api(/.*)?$', dest: '/api' },
         // Everything else is a client-side route.
         { src: '^/(.*)$', dest: '/index.html' },

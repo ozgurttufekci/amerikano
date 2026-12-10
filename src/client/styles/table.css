@@ -317,6 +317,7 @@
 }
 
 .pile {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -393,8 +394,23 @@
   text-transform: uppercase;
 }
 
+/* On the stock once it has been reshuffled: when it runs out, the round ends. */
 .last-stock {
+  position: absolute;
+  top: -7px;
+  left: -9px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 0;
+  border-radius: 50%;
+  background: #b8552f;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 0.85rem;
   font-weight: 800;
 }
 

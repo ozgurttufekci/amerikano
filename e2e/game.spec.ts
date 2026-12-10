@@ -1,5 +1,6 @@
 import {
   addBots,
+  atRest,
   createTable,
   expect,
   joinTable,
@@ -268,11 +269,7 @@ test('cards can be sorted, rearranged by dragging, and selected', async ({ page 
   expect([...byRank].sort()).toEqual([...bySuit].sort());
 
   // Drag the first card to the far end, once the cards have stopped moving.
-  await page.waitForFunction(() =>
-    [...document.querySelectorAll('[data-hand] .slot')].every(
-      (slot) => slot.getAnimations().length === 0,
-    ),
-  );
+  await atRest(page);
   const first = byRank[0];
   const from = (await cards.first().boundingBox())!;
   const to = (await cards.last().boundingBox())!;

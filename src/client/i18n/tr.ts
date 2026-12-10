@@ -101,6 +101,7 @@ export const tr: Record<Key, string> = {
   'round.of': '{n}. el / 13',
 
   // ---------------------------------------------------------------- table
+  'table.yourTurn': 'Sıra sende',
   'table.menu': 'Menü',
   'table.scores': 'Puanlar',
   'table.stock': 'Deste',

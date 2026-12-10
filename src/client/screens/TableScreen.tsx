@@ -3,7 +3,7 @@
  * connection open, and shows the lobby or the game.
  */
 
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   MAX_NAME_LENGTH,
   parseCode,
@@ -13,14 +13,13 @@ import {
 } from '../../protocol';
 import { ApiFault, joinRoom, roomInfo } from '../api';
 import { PrefsBar } from '../components/PrefsBar';
+import Game from '../game/Game';
 import { useT } from '../i18n';
 import { usePrefs } from '../prefs';
 import { navigate } from '../router';
 import { getSession, saveSession } from '../sessions';
 import { enterTable, exitTable, toastError, useTable } from '../store';
 import { Lobby } from './Lobby';
-
-const Game = lazy(() => import('../game/Game'));
 
 function Message({
   title,
@@ -222,11 +221,9 @@ function Seated({ code }: { code: string }) {
   }
   if (phase === null) return <Waiting text={t('conn.connecting')} />;
   if (phase === 'lobby') return <Lobby />;
-  return (
-    <Suspense fallback={<Waiting text={t('common.loading')} />}>
-      <Game />
-    </Suspense>
-  );
+  // The table is part of the main bundle on purpose: a page that is open
+  // during a deployment never has to fetch code that no longer exists.
+  return <Game />;
 }
 
 export function TableScreen({ code }: { code: string }) {
